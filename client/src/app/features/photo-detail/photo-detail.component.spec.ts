@@ -1561,6 +1561,23 @@ describe('PhotoDetailComponent', () => {
       fixture.destroy();
     });
 
+    it('reveals the preview and the original only once they are decoded at full size', async () => {
+      createComponent();
+      component.photo.set(samplePhoto);
+      const view: any = component;
+      const decodes: Array<() => void> = [];
+      const withDecode = (img: HTMLImageElement) => Object.assign(img, { decode: () => new Promise<void>(resolve => decodes.push(resolve)) });
+      view.onPreviewState({ target: withDecode(decodedImage(view.previewImageUrl())) });
+      view.requestFullImage();
+      view.onFullImageLoad({ target: withDecode(decodedImage(view.fullImageUrl(), 8592, 6444)) });
+      expect(view.previewLoaded()).toBe(false);
+      expect(view.fullImageLoaded()).toBe(false);
+      decodes.forEach(resolve => resolve());
+      await Promise.resolve(); await Promise.resolve();
+      expect(view.previewLoaded()).toBe(true);
+      expect(view.displayedRendition()).toEqual({ kind: 'source', phase: 'ready', width: 8592, height: 6444 });
+    });
+
     it('keeps a cached preview that finished before its reset effect ran', () => {
       createComponent();
       component.photo.set(samplePhoto);

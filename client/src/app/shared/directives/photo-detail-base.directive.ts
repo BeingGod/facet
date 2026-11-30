@@ -15,6 +15,17 @@ import type { DisplayedRendition } from '../../features/gallery/synced-zoom.comp
  * Holds shared signals, computed properties, and effects
  * used by both the full PhotoDetailComponent and SharedPhotoDetailComponent.
  */
+/** Safari decodes a large network image only at its fitted on-screen size and
+ *  keeps that bitmap under a CSS zoom. An explicit decode() stores the full
+ *  size frame, so reveal a zoomable rendition only once it has one. */
+function afterNativeDecode(img: HTMLImageElement, reveal: () => void): void {
+  if (typeof img.decode !== 'function') {
+    reveal();
+    return;
+  }
+  img.decode().catch(() => undefined).then(reveal);
+}
+
 @Directive()
 export abstract class PhotoDetailBase {
   protected readonly api = inject(ApiService);
@@ -133,10 +144,14 @@ export abstract class PhotoDetailBase {
   });
 
   protected onFullImageLoad(event: Event): void {
-    const img = this.currentImage(event, this.fullImageUrl());
+    const url = this.fullImageUrl();
+    const img = this.currentImage(event, url);
     if (!img || !img.complete || !img.naturalWidth || !img.naturalHeight) return;
-    this.sourceRendition.set({ kind: 'source', phase: 'ready', width: img.naturalWidth, height: img.naturalHeight });
-    this.loadedImageUrl.set(this.fullImageUrl());
+    afterNativeDecode(img, () => {
+      if (this.fullImageUrl() !== url || !this.currentImage(event, url)) return;
+      this.sourceRendition.set({ kind: 'source', phase: 'ready', width: img.naturalWidth, height: img.naturalHeight });
+      this.loadedImageUrl.set(url);
+    });
   }
 
   protected onFullImageError(event: Event): void {
@@ -152,10 +167,19 @@ export abstract class PhotoDetailBase {
   }
 
   protected onPreviewState(event: Event, failed = false): void {
-    const img = this.currentImage(event, this.previewImageUrl());
+    const url = this.previewImageUrl();
+    const img = this.currentImage(event, url);
     if (!img || (!failed && (!img.complete || !img.naturalWidth || !img.naturalHeight))) return;
-    this.loadedPreviewUrl.set(failed ? null : this.previewImageUrl());
-    this.previewRendition.set(failed ? { kind: 'preview', phase: 'failed' } : { kind: 'preview', phase: 'ready', width: img.naturalWidth, height: img.naturalHeight });
+    if (failed) {
+      this.loadedPreviewUrl.set(null);
+      this.previewRendition.set({ kind: 'preview', phase: 'failed' });
+      return;
+    }
+    afterNativeDecode(img, () => {
+      if (this.previewImageUrl() !== url || !this.currentImage(event, url)) return;
+      this.loadedPreviewUrl.set(url);
+      this.previewRendition.set({ kind: 'preview', phase: 'ready', width: img.naturalWidth, height: img.naturalHeight });
+    });
   }
 
   protected requestFullImage(): void {
