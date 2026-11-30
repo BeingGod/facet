@@ -145,6 +145,24 @@ python database.py --add-user alice --role superadmin --display-name "Alice"
 
 Depois, edite `scoring_config.json` para definir seus `directories`.
 
+### Login em duas etapas
+
+Uma senha sozinha pode ser adivinhada por um robô que tenta muitas. O login em duas etapas pede também um código de 6 dígitos de um app autenticador (Google Authenticator, Microsoft Authenticator, 1Password, Aegis e outros, TOTP conforme a RFC 6238).
+
+```bash
+python database.py --setup-totp              # usuário único: protege viewer.password e viewer.edition_password
+python database.py --setup-totp --user alice # multiusuário: protege uma conta
+python database.py --disable-totp [--user alice]
+```
+
+`--setup-totp` mostra um segredo e um link `otpauth://` (e um QR code no terminal se o pacote `qrcode` estiver instalado). Adicione-o no app e digite o código atual; o segredo só é salvo após um código correto. Depois reinicie o visualizador.
+
+- A página de login e o diálogo de edição pedem o código após a senha. Um código errado recebe a mesma resposta que uma senha errada.
+- Um código vale por ±30 segundos e uma única vez.
+- Ativar ou desativar encerra as sessões existentes.
+- O segredo é salvo como uma senha (`viewer.totp_secret`, ou `users.<name>.totp_secret` no modo multiusuário). Mantenha `scoring_config.json` privado.
+- Guarde uma cópia do segredo: se perder o telefone, execute `--disable-totp` no servidor.
+
 ### Compatibilidade retroativa
 
 - Sem a chave `users` = modo de usuário único (comportamento inalterado).
@@ -1612,6 +1630,7 @@ Exibição e comportamento da galeria web.
 |--------------|--------|-----------|
 | `default_category` | `""` | Filtro de categoria padrão |
 | `edition_password` | `""` | Senha para desbloquear o modo de edição; vazio = somente leitura (exceto sob `trusted_local_editing`) |
+| `totp_secret` | `""` | Segredo do login em duas etapas, definido por `python database.py --setup-totp`; vazio = desligado. Ignorado no modo multiusuário (use `users.<name>.totp_secret`) |
 | `trusted_local_editing` | `false` | Concede direitos de edição, sem senha, a um navegador no mesmo computador. Veja [Edição Local Confiável](#edição-local-confiável) |
 | `place_search_url` | `"https://photon.komoot.io/api"` | Endpoint do Photon por trás da pesquisa **Pesquisar online** da galeria; `""` a desativa. Veja [Pesquisa online de lugares](#pesquisa-online-de-lugares) |
 | `map_tile_url` | `""` | Tiles de base auto-hospedadas para as superfícies de mapa; `""` mantém o padrão OpenStreetMap. Caminho mesma origem (ex. `/tiles/{z}/{x}/{y}.png`) ou `https://` — `http://` é recusado, a CSP só permite 'self' e imagens https |

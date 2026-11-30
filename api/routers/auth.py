@@ -16,7 +16,9 @@ from api.auth import (
     is_edition_enabled, is_edition_authenticated,
     set_auth_cookie, clear_auth_cookie,
     _bearer_scheme, decode_access_token, require_human_session,
+    legacy_totp_secret, account_totp_secret, any_account_totp_enabled,
 )
+from api.totp import verify_code as verify_totp_code
 from api.config import (
     VIEWER_CONFIG, is_multi_user_enabled, get_user_config, mcp_settings
 )
@@ -46,6 +48,16 @@ def _refuse_if_config_unreadable(password_key):
         raise HTTPException(status_code=503, detail=_CONFIG_UNREADABLE_DETAIL)
 
 
+def _totp_accepted(secret: str, code: Optional[str]) -> bool:
+    """Second step of a login whose password already matched.
+
+    No secret means two-step login is off for this credential. A wrong, missing
+    or replayed code is answered with the same 401 as a wrong password, so a
+    caller cannot learn that the password half was right.
+    """
+    return not secret or verify_totp_code(secret, code)
+
+
 @router.post(
     "/login",
     response_model=LoginResponse,
@@ -64,6 +76,8 @@ def login(body: LoginRequest, request: Request, response: Response):
 
     In multi-user mode: requires username + password.
     In legacy mode: requires password only (matches viewer password).
+    Either mode also requires ``totp_code`` when the account (or
+    ``viewer.totp_secret``) has two-step login configured.
     """
     client_ip = request.client.host if request.client else "unknown"
     if not _login_limiter.is_allowed(client_ip):
@@ -77,6 +91,8 @@ def login(body: LoginRequest, request: Request, response: Response):
             raise HTTPException(status_code=400, detail="Username required")
         user = get_user_config(body.username)
         if not user or not verify_password(body.password, user.get('password_hash', '')):
+            raise HTTPException(status_code=401, detail="Invalid credentials")
+        if not _totp_accepted(account_totp_secret(user), body.totp_code):
             raise HTTPException(status_code=401, detail="Invalid credentials")
         token = create_access_token({
             'sub': body.username,
@@ -109,6 +125,8 @@ def login(body: LoginRequest, request: Request, response: Response):
             _refuse_if_config_unreadable(VIEWER_PASSWORD_KEY)
 
         if not verify_legacy_password(body.password, password):
+            raise HTTPException(status_code=401, detail="Invalid password")
+        if not _totp_accepted(legacy_totp_secret(), body.totp_code):
             raise HTTPException(status_code=401, detail="Invalid password")
 
         # Upgrade plaintext password to PBKDF2 hash on first successful login
@@ -148,6 +166,8 @@ def edition_login(body: EditionLoginRequest, request: Request, response: Respons
         _refuse_if_config_unreadable(EDITION_PASSWORD_KEY)
         raise HTTPException(status_code=401, detail="Invalid password")
     if not verify_legacy_password(body.password, edition_password):
+        raise HTTPException(status_code=401, detail="Invalid password")
+    if not _totp_accepted(legacy_totp_secret(), body.totp_code):
         raise HTTPException(status_code=401, detail="Invalid password")
 
     # Upgrade plaintext edition password to PBKDF2 hash
@@ -240,6 +260,7 @@ def auth_status(user: Optional[CurrentUser] = Depends(get_optional_user)):
         # everyone. One question, one predicate, three consistent answers.
         edition_password_required=(not multi_user) and not _is_open_install(EDITION_PASSWORD_KEY),
         login_password_required=(not multi_user) and not _is_open_install(VIEWER_PASSWORD_KEY),
+        totp_required=any_account_totp_enabled() if multi_user else bool(legacy_totp_secret()),
         user_id=user.user_id if user else None,
         user_role=user.role if user else None,
         display_name=user.display_name if user else None,

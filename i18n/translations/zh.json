@@ -1108,8 +1108,10 @@
     "logout": "退出登录",
     "username": "用户名",
     "password": "密码",
+    "totp_code": "动态验证码",
     "login": "登录",
     "invalid_credentials": "登录信息错误",
+    "invalid_credentials_totp": "密码或动态验证码错误",
     "error": "登录失败",
     "config_unreadable": "无法读取服务器配置，请查看服务器日志",
     "user_menu": "用户菜单"

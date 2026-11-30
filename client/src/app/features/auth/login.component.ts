@@ -43,6 +43,13 @@ import { I18N, i18nKeys } from '../../core/i18n/keys';
             <mat-label>{{ I18N.auth.password | translate }}</mat-label>
             <input matInput type="password" [(ngModel)]="password" (keyup.enter)="login()" />
           </mat-form-field>
+          @if (auth.totpRequired()) {
+            <mat-form-field appearance="outline" class="w-full">
+              <mat-label>{{ I18N.auth.totp_code | translate }}</mat-label>
+              <input matInput [(ngModel)]="totpCode" (keyup.enter)="login()"
+                     inputmode="numeric" autocomplete="one-time-code" maxlength="7" />
+            </mat-form-field>
+          }
           @if (error()) {
             <p role="alert" class="text-red-400 text-sm mt-1">{{ error() }}</p>
           }
@@ -64,6 +71,7 @@ export class LoginComponent {
 
   username = '';
   password = '';
+  totpCode = '';
   loading = signal(false);
   error = signal('');
 
@@ -72,9 +80,12 @@ export class LoginComponent {
     this.error.set('');
 
     try {
-      const outcome = this.auth.isMultiUser()
-        ? await this.auth.login(this.password, this.username)
-        : await this.auth.login(this.password);
+      const username = this.auth.isMultiUser() ? this.username : undefined;
+      const outcome = this.auth.totpRequired()
+        ? await this.auth.login(this.password, username, this.totpCode.trim())
+        : username !== undefined
+          ? await this.auth.login(this.password, username)
+          : await this.auth.login(this.password);
 
       if (outcome === 'ok') {
         this.router.navigate(['/']);
@@ -88,7 +99,11 @@ export class LoginComponent {
         // Retyping "invalid" credentials here would only extend the lockout.
         this.error.set(this.i18n.t(I18N.errors.rate_limited));
       } else {
-        this.error.set(this.i18n.t(I18N.auth.invalid_credentials));
+        // A spent or mistyped code is answered exactly like a wrong password.
+        this.totpCode = '';
+        this.error.set(this.i18n.t(this.auth.totpRequired()
+          ? I18N.auth.invalid_credentials_totp
+          : I18N.auth.invalid_credentials));
       }
     } catch {
       this.error.set(this.i18n.t(I18N.auth.error));

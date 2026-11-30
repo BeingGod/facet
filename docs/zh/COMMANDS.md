@@ -527,6 +527,8 @@ python /opt/facet/viewer.py      # 仍然读取 /opt/facet/scoring_config.json�
 | `python database.py --add-user alice --role admin` | 添加用户（会提示输入密码） |
 | `python database.py --add-user alice --role user --display-name "Alice"` | 添加带显示名称的用户 |
 | `python database.py --migrate-user-preferences --user alice` | 把评分从 photos 复制到 user_preferences（`user_preferences` 表缺失时以 1 退出） |
+| `python database.py --setup-totp [--user alice]` | 设置两步验证登录（需输入验证码） |
+| `python database.py --disable-totp [--user alice]` | 关闭两步验证登录 |
 
 **`python database.py`** 还会构建缺失的图库索引（参见 [VIEWER.md](VIEWER.md#图库索引与计数缓存)）。在大型照片库上，请在启动查看器之前运行一次；可能需要约一分钟。否则查看器会在后台构建它们，并在此期间拒绝保存。
 

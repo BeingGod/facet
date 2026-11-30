@@ -527,6 +527,8 @@ Tanto las reparaciones interactivas como `--auto-fix` toman el bloqueo de la bib
 | `python database.py --add-user alice --role admin` | Añade un usuario (solicita la contraseña) |
 | `python database.py --add-user alice --role user --display-name "Alice"` | Añade un usuario con nombre para mostrar |
 | `python database.py --migrate-user-preferences --user alice` | Copia las valoraciones de photos a user_preferences (termina con 1 cuando falta la tabla `user_preferences`) |
+| `python database.py --setup-totp [--user alice]` | Configura el inicio de sesión en dos pasos (pide un código) |
+| `python database.py --disable-totp [--user alice]` | Desactiva el inicio de sesión en dos pasos |
 
 **`python database.py`** también construye los índices de la galería que falten (ver [VIEWER.md](VIEWER.md#índices-de-la-galería-y-caché-de-recuentos)). En una biblioteca grande, ejecútalo una vez antes de iniciar el visor; puede tardar cerca de un minuto. De lo contrario, el visor los construye en segundo plano y rechaza los guardados mientras tanto.
 

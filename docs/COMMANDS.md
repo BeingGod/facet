@@ -527,8 +527,10 @@ Both interactive repairs and `--auto-fix` take the library lock and check the is
 | `python database.py --add-user alice --role admin` | Add a user (prompts for password) |
 | `python database.py --add-user alice --role user --display-name "Alice"` | Add a user with a display name |
 | `python database.py --migrate-user-preferences --user alice` | Copy ratings from photos to user_preferences (exits 1 when the `user_preferences` table is missing) |
+| `python database.py --setup-totp [--user alice]` | Set up two-step login (prompts for a code) |
+| `python database.py --disable-totp [--user alice]` | Turn off two-step login |
 
-Choose one primary `database.py` command per invocation; conflicting commands and orphan modifiers exit 2 before initialization or lock checks. `--dry-run` and `--force` belong to `--cleanup-missing-photos`, `--force-export` to `--export-viewer-db`, `--role` / `--display-name` to `--add-user`, `--user` to `--migrate-user-preferences`, and `--keep` to `--backup`. Spell option names in full. With no primary command, the normal schema initialization still runs.
+Choose one primary `database.py` command per invocation; conflicting commands and orphan modifiers exit 2 before initialization or lock checks. `--dry-run` and `--force` belong to `--cleanup-missing-photos`, `--force-export` to `--export-viewer-db`, `--role` / `--display-name` to `--add-user`, `--user` to `--migrate-user-preferences`, `--setup-totp` and `--disable-totp`, and `--keep` to `--backup`. Spell option names in full. With no primary command, the normal schema initialization still runs.
 
 Backups treat `--db` as a literal filesystem path, including spaces, Unicode and URI-reserved characters such as `#`, `?` and `%` where supported by the OS. The old comparisons-table upgrade is transactional: a failed or interrupted rebuild preserves the original votes. If initialization reports an existing `comparisons_new` recovery table, stop the viewer, take a backup and inspect both comparison tables before recovery; initialization deliberately preserves them instead of deleting potentially recoverable votes.
 

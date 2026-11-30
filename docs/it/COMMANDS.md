@@ -527,6 +527,8 @@ Sia le riparazioni interattive sia `--auto-fix` prendono il blocco della libreri
 | `python database.py --add-user alice --role admin` | Aggiunge un utente (richiede la password) |
 | `python database.py --add-user alice --role user --display-name "Alice"` | Aggiunge un utente con nome visualizzato |
 | `python database.py --migrate-user-preferences --user alice` | Copia le valutazioni da photos a user_preferences (termina con 1 quando la tabella `user_preferences` manca) |
+| `python database.py --setup-totp [--user alice]` | Configura l'accesso in due passaggi (chiede un codice) |
+| `python database.py --disable-totp [--user alice]` | Disattiva l'accesso in due passaggi |
 
 **`python database.py`** costruisce anche gli indici mancanti della galleria (vedi [VIEWER.md](VIEWER.md#indici-della-galleria-e-cache-dei-conteggi)). Su una libreria grande, eseguilo una volta prima di avviare il visualizzatore; può richiedere circa un minuto. Altrimenti il visualizzatore li costruisce in background e nel frattempo rifiuta i salvataggi.
 

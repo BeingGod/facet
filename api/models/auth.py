@@ -7,6 +7,7 @@ from typing import Optional
 class LoginRequest(BaseModel):
     username: Optional[str] = None
     password: str
+    totp_code: Optional[str] = None
 
 
 class LoginResponse(BaseModel):
@@ -17,6 +18,7 @@ class LoginResponse(BaseModel):
 
 class EditionLoginRequest(BaseModel):
     password: str
+    totp_code: Optional[str] = None
 
 
 class AuthStatusResponse(BaseModel):
@@ -26,6 +28,7 @@ class AuthStatusResponse(BaseModel):
     edition_authenticated: bool
     edition_password_required: bool = False
     login_password_required: bool = False
+    totp_required: bool = False
     user_id: Optional[str] = None
     user_role: Optional[str] = None
     display_name: Optional[str] = None

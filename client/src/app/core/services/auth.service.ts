@@ -16,6 +16,8 @@ export interface AuthStatus {
   edition_authenticated: boolean;
   edition_password_required: boolean;
   login_password_required: boolean;
+  /** Two-step login is on: logins and edition unlocks also need an authenticator code. */
+  totp_required?: boolean;
   user_id: string | null;
   user_role: string | null;
   display_name: string | null;
@@ -127,6 +129,7 @@ export class AuthService {
     return status !== null && !status.multi_user && !status.edition_authenticated && !status.edition_password_required;
   });
   readonly loginPasswordRequired = computed(() => this.status()?.login_password_required ?? false);
+  readonly totpRequired = computed(() => this.status()?.totp_required ?? false);
   readonly isSuperadmin = computed(() => this.status()?.user_role === 'superadmin');
   readonly isMultiUser = computed(() => this.status()?.multi_user ?? this.multiUserMode());
   /** Who may administer the installation, as `require_scan_access` decides: the
@@ -425,10 +428,11 @@ export class AuthService {
   }
 
   /** Login with credentials */
-  async login(password: string, username?: string): Promise<LoginOutcome> {
+  async login(password: string, username?: string, totpCode?: string): Promise<LoginOutcome> {
     try {
       const body: Record<string, string> = { password };
       if (username) body['username'] = username;
+      if (totpCode) body['totp_code'] = totpCode;
 
       return await this.mutateCookie(async () => this.acceptToken(
         await this.postAuth<LoginResponse>('/api/auth/login', body),
@@ -440,10 +444,12 @@ export class AuthService {
   }
 
   /** Login for edition mode (legacy single-user) */
-  async editionLogin(password: string): Promise<LoginOutcome> {
+  async editionLogin(password: string, totpCode?: string): Promise<LoginOutcome> {
     try {
+      const body: Record<string, string> = { password };
+      if (totpCode) body['totp_code'] = totpCode;
       return await this.mutateCookie(async () => this.acceptToken(
-        await this.postAuth<LoginResponse>('/api/auth/edition/login', { password }),
+        await this.postAuth<LoginResponse>('/api/auth/edition/login', body),
         false,
       ));
     } catch (err) {

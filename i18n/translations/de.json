@@ -1108,8 +1108,10 @@
     "logout": "Abmelden",
     "username": "Benutzername",
     "password": "Passwort",
+    "totp_code": "Authenticator-Code",
     "login": "Anmelden",
     "invalid_credentials": "Ungültige Anmeldedaten",
+    "invalid_credentials_totp": "Ungültiges Passwort oder ungültiger Authenticator-Code",
     "error": "Anmeldung fehlgeschlagen",
     "config_unreadable": "Serverkonfiguration konnte nicht gelesen werden — prüfen Sie das Serverprotokoll",
     "user_menu": "Benutzermenü"

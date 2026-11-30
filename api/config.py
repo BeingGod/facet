@@ -62,9 +62,9 @@ def child_process_env(extra=None):
 _CONFIG_PATH_ENV_VAR = 'FACET_CONFIG'
 _CONFIG_PATH = default_config_path()
 
-# The two `viewer` keys that are compared as strings during login. Named here
+# The `viewer` keys that are compared as strings during login. Named here
 # rather than imported from api.auth, which imports THIS module.
-_VIEWER_PASSWORD_KEYS = ('password', 'edition_password')
+_VIEWER_PASSWORD_KEYS = ('password', 'edition_password', 'totp_secret')
 
 # Whether an operator NAMED that path or merely inherited the default. The two
 # differ only when the file is absent, and there they differ completely: an
@@ -1434,6 +1434,12 @@ def get_user_config(username):
     if user is None or not isinstance(user, dict):
         return None
     return user
+
+
+def get_user_configs():
+    """Every configured account, by username; ``shared_directories`` excluded."""
+    users = _FULL_CONFIG.get('users', {})
+    return {k: v for k, v in users.items() if k != 'shared_directories' and isinstance(v, dict)}
 
 
 def get_user_directories(username):

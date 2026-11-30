@@ -10,6 +10,7 @@ describe('LoginComponent', () => {
   let mockRouter: { navigate: Mock };
   let mockAuth: {
     isMultiUser: Mock;
+    totpRequired: Mock;
     login: Mock;
   };
   let mockI18n: { t: Mock };
@@ -18,6 +19,7 @@ describe('LoginComponent', () => {
     mockRouter = { navigate: vi.fn() };
     mockAuth = {
       isMultiUser: vi.fn(() => false),
+      totpRequired: vi.fn(() => false),
       login: vi.fn(() => Promise.resolve('ok')),
     };
     mockI18n = { t: vi.fn((key: string) => key) };
@@ -172,6 +174,42 @@ describe('LoginComponent', () => {
       await component.login();
 
       expect(errorClearedDuringCall).toBe(true);
+    });
+  });
+
+  describe('two-step login', () => {
+    beforeEach(() => {
+      mockAuth.totpRequired.mockReturnValue(true);
+    });
+
+    it('should send the trimmed code in single-user mode', async () => {
+      component.password = 'secret';
+      component.totpCode = ' 123456 ';
+
+      await component.login();
+
+      expect(mockAuth.login).toHaveBeenCalledWith('secret', undefined, '123456');
+    });
+
+    it('should send username and code in multi-user mode', async () => {
+      mockAuth.isMultiUser.mockReturnValue(true);
+      component.username = 'admin';
+      component.password = 'secret';
+      component.totpCode = '654321';
+
+      await component.login();
+
+      expect(mockAuth.login).toHaveBeenCalledWith('secret', 'admin', '654321');
+    });
+
+    it('should clear the code and show the two-step message when rejected', async () => {
+      mockAuth.login.mockResolvedValue('invalid');
+      component.totpCode = '000000';
+
+      await component.login();
+
+      expect(component.totpCode).toBe('');
+      expect(component.error()).toBe('auth.invalid_credentials_totp');
     });
   });
 });

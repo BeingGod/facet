@@ -527,6 +527,8 @@ Les réparations interactives comme `--auto-fix` prennent le verrou de la biblio
 | `python database.py --add-user alice --role admin` | Ajoute un utilisateur (demande un mot de passe) |
 | `python database.py --add-user alice --role user --display-name "Alice"` | Ajoute un utilisateur avec un nom d'affichage |
 | `python database.py --migrate-user-preferences --user alice` | Copie les notes des photos vers user_preferences (se termine avec 1 quand la table `user_preferences` est absente) |
+| `python database.py --setup-totp [--user alice]` | Configurer la connexion en deux étapes (demande un code) |
+| `python database.py --disable-totp [--user alice]` | Désactiver la connexion en deux étapes |
 
 **`python database.py`** construit aussi les index manquants de la galerie (voir [VIEWER.md](VIEWER.md#index-de-la-galerie-et-cache-des-comptages)). Sur une grande bibliothèque, lancez-le une fois avant de démarrer la visionneuse ; cela peut prendre environ une minute. Sinon la visionneuse les construit en arrière-plan et refuse les enregistrements entre-temps.
 

@@ -146,6 +146,24 @@ python database.py --add-user alice --role superadmin --display-name "Alice"
 
 Poi modifica `scoring_config.json` per impostare le sue `directories`.
 
+### Accesso in due passaggi
+
+Una password da sola può essere indovinata da un bot che ne prova molte. L'accesso in due passaggi richiede anche un codice a 6 cifre da un'app di autenticazione (Google Authenticator, Microsoft Authenticator, 1Password, Aegis e altre, TOTP secondo RFC 6238).
+
+```bash
+python database.py --setup-totp              # utente singolo: protegge viewer.password e viewer.edition_password
+python database.py --setup-totp --user alice # multiutente: protegge un account
+python database.py --disable-totp [--user alice]
+```
+
+`--setup-totp` stampa un segreto e un link `otpauth://` (e un codice QR nel terminale se è installato il pacchetto `qrcode`). Aggiungilo all'app, poi digita il codice attuale; il segreto viene salvato solo dopo un codice corretto. Poi riavvia il visualizzatore.
+
+- La pagina di accesso e la finestra di modifica chiedono il codice dopo la password. Un codice errato riceve la stessa risposta di una password errata.
+- Un codice vale ±30 secondi e una sola volta.
+- Attivarlo o disattivarlo chiude le sessioni esistenti.
+- Il segreto è salvato come una password (`viewer.totp_secret`, oppure `users.<name>.totp_secret` in modalità multiutente). Tieni privato `scoring_config.json`.
+- Conserva una copia del segreto: se perdi il telefono, esegui `--disable-totp` sul server.
+
 ### Compatibilità con le versioni precedenti
 
 - Nessuna chiave `users` = modalità monoutente (comportamento invariato).
@@ -1620,6 +1638,7 @@ Visualizzazione e comportamento della galleria web.
 |---------|---------|-------------|
 | `default_category` | `""` | Filtro categoria predefinito |
 | `edition_password` | `""` | Password per sbloccare la modalità di modifica; vuoto = sola lettura (eccetto con `trusted_local_editing`) |
+| `totp_secret` | `""` | Segreto dell'accesso in due passaggi, impostato con `python database.py --setup-totp`; vuoto = disattivato. Ignorato in modalità multiutente (usa `users.<name>.totp_secret`) |
 | `trusted_local_editing` | `false` | Concede i diritti di modifica a un browser sullo stesso computer, senza password. Vedi [Modifica locale attendibile](#modifica-locale-attendibile) |
 | `place_search_url` | `"https://photon.komoot.io/api"` | Endpoint Photon per la ricerca **Cerca online** della galleria; `""` la disattiva. Vedi [Ricerca online di luoghi](#ricerca-online-di-luoghi) |
 | `map_tile_url` | `""` | Tile di base auto-ospitate per le superfici mappa; `""` mantiene il predefinito OpenStreetMap. Percorso stesso-origine (es. `/tiles/{z}/{x}/{y}.png`) o `https://` — `http://` viene rifiutato, la CSP consente solo 'self' e immagini https |

@@ -145,6 +145,24 @@ python database.py --add-user alice --role superadmin --display-name "Alice"
 
 然后编辑 `scoring_config.json` 来设置他们的 `directories`。
 
+### 两步验证登录
+
+只有密码时，机器人可以不断尝试密码来爆破。两步验证在密码之后再要求认证器 App（Google Authenticator、Microsoft Authenticator、1Password、Aegis 等，基于 TOTP / RFC 6238）生成的 6 位验证码。
+
+```bash
+python database.py --setup-totp              # 单用户：保护 viewer.password 和 viewer.edition_password
+python database.py --setup-totp --user alice # 多用户：保护一个账户
+python database.py --disable-totp [--user alice]
+```
+
+`--setup-totp` 会打印密钥和 `otpauth://` 链接（安装了 `qrcode` 包时还会在终端显示二维码）。在 App 中添加后输入当前验证码，验证码正确才会保存密钥。之后重启查看器。
+
+- 登录页和编辑模式对话框会在密码之后要求输入验证码。验证码错误与密码错误返回相同的提示。
+- 验证码在 ±30 秒内有效，且只能使用一次。
+- 开启或关闭两步验证会使已有会话失效。
+- 密钥与密码同样保存在配置中（`viewer.totp_secret`，多用户模式下为 `users.<name>.totp_secret`）。请妥善保管 `scoring_config.json`。
+- 请备份密钥：手机丢失时，在服务器上运行 `--disable-totp`。
+
 ### 向后兼容
 
 - 没有 `users` 键 = 单用户模式（行为不变）。
@@ -1613,6 +1631,7 @@ python facet.py --recompute-tags-vlm   # 用 VLM 标签模型重新打标签
 |---------|---------|-------------|
 | `default_category` | `""` | 默认的类别筛选 |
 | `edition_password` | `""` | 解锁编辑模式的密码；留空 = 只读（`trusted_local_editing` 下除外） |
+| `totp_secret` | `""` | 两步验证密钥，由 `python database.py --setup-totp` 设置；留空 = 关闭。多用户模式下忽略（改用 `users.<name>.totp_secret`） |
 | `trusted_local_editing` | `false` | 无需密码，即授予同一台计算机上的浏览器编辑权限。参见[受信任的本地编辑](#受信任的本地编辑) |
 | `place_search_url` | `"https://photon.komoot.io/api"` | 照片库**在线搜索**所用的 Photon 端点；`""` 表示关闭。参见[在线地点搜索](#在线地点搜索) |
 | `map_tile_url` | `""` | 地图各界面使用的自托管底图瓦片；`""` 保持 OpenStreetMap 默认。可为同源路径（如 `/tiles/{z}/{x}/{y}.png`）或 `https://` —— `http://` 会被拒绝，CSP 只允许 'self' 与 https 图片 |

@@ -14,6 +14,8 @@ Usage:
     python database.py --optimize
     python database.py --backup      # Timestamped WAL-safe DB snapshot
     python database.py --add-user USERNAME --role ROLE [--display-name NAME]
+    python database.py --setup-totp [--user USERNAME]    # Two-step login
+    python database.py --disable-totp [--user USERNAME]
     python database.py --rotate-secret   # New session/frame signing secret
     python database.py --migrate-user-preferences --user USERNAME
     python database.py --migrate-storage-fs   # Migrate BLOBs to filesystem
@@ -194,6 +196,81 @@ def add_user(username, role, display_name=None):
     logger.info("Edit %s to set their directories.", CONFIG_PATH)
 
 
+def _totp_target(config, username):
+    """The dict holding ``totp_secret`` for ``username`` (or the single-user viewer)."""
+    if username:
+        user = (config.get('users') or {}).get(username)
+        if not isinstance(user, dict) or username == 'shared_directories':
+            logger.error("User '%s' does not exist. Add it with --add-user first.", username)
+            sys.exit(1)
+        return user, username
+    if any(k != 'shared_directories' for k in (config.get('users') or {})):
+        logger.error("Multi-user mode is on: pass --user USERNAME to choose the account.")
+        sys.exit(1)
+    viewer = config.setdefault('viewer', {})
+    if not viewer.get('password') and not viewer.get('edition_password'):
+        logger.error("Set viewer.password (and/or viewer.edition_password) first: "
+                     "two-step login adds a code to a password, it does not replace one.")
+        sys.exit(1)
+    return viewer, 'facet'
+
+
+def setup_totp(username=None):
+    """Turn on two-step login with a new secret, after the operator proves it works.
+
+    The secret is written only once a code from the authenticator app verifies,
+    so a mistyped or unscanned secret cannot lock the operator out. Replacing
+    an existing secret is the same command; every current session ends.
+    """
+    from api.totp import generate_secret, provisioning_uri, verify_code
+
+    config = _load_config()
+    target, account = _totp_target(config, username)
+    secret = generate_secret()
+    uri = provisioning_uri(secret, account)
+
+    print("\nAdd this account to your authenticator app (Google Authenticator,")
+    print("Microsoft Authenticator, 1Password, Aegis, ...):\n")
+    try:
+        import qrcode  # optional: only renders a terminal QR code when installed
+        qr = qrcode.QRCode(border=1)
+        qr.add_data(uri)
+        qr.print_ascii(invert=True)
+    except ImportError:
+        pass
+    print(f"  Secret key:  {secret}")
+    print(f"  Setup link:  {uri}\n")
+
+    for _ in range(3):
+        code = input("Enter the 6-digit code shown by the app (blank to cancel): ").strip()
+        if not code:
+            break
+        if verify_code(secret, code):
+            target['totp_secret'] = secret
+            _save_config(config)
+            logger.info("Two-step login enabled for %s. Existing sessions are now invalid.",
+                        f"user '{username}'" if username else "the viewer")
+            logger.info("Restart the viewer for running workers to pick up the change.")
+            return
+        print("That code does not match. Check the phone's clock and try the next code.")
+    logger.error("Two-step login was NOT enabled; the configuration is unchanged.")
+    sys.exit(1)
+
+
+def disable_totp(username=None):
+    """Remove the two-step login secret; the password alone signs in again."""
+    config = _load_config()
+    target, _ = _totp_target(config, username)
+    if not target.get('totp_secret'):
+        logger.info("Two-step login is not enabled; nothing to do.")
+        return
+    target['totp_secret'] = ''
+    _save_config(config)
+    logger.info("Two-step login disabled for %s. Existing sessions are now invalid.",
+                f"user '{username}'" if username else "the viewer")
+    logger.info("Restart the viewer for running workers to pick up the change.")
+
+
 def rotate_server_secret():
     """Replace the secret that signs session JWTs and frame links.
 
@@ -286,7 +363,7 @@ _NON_INIT_ARGS = (
     'populate_vec', 'optimize', 'vacuum', 'analyze', 'backup',
     'cleanup_orphaned_persons', 'cleanup_missing_photos', 'export_viewer_db',
     'add_user', 'rotate_secret', 'migrate_user_preferences', 'migrate_storage_fs',
-    'migrate_storage_db', 'compact_config',
+    'migrate_storage_db', 'compact_config', 'setup_totp', 'disable_totp',
 )
 
 
@@ -430,6 +507,16 @@ def main():
         help='Generate a new session/frame signing secret (logs everyone out)'
     )
     commands.add_argument(
+        '--setup-totp',
+        action='store_true',
+        help='Enable two-step login (authenticator app codes) for the viewer, or for --user'
+    )
+    commands.add_argument(
+        '--disable-totp',
+        action='store_true',
+        help='Disable two-step login for the viewer, or for --user'
+    )
+    commands.add_argument(
         '--migrate-user-preferences',
         action='store_true',
         help='Copy ratings from photos table to user_preferences for a user'
@@ -437,7 +524,7 @@ def main():
     parser.add_argument(
         '--user',
         metavar='USERNAME',
-        help='Username for --migrate-user-preferences'
+        help='Username for --migrate-user-preferences, --setup-totp and --disable-totp'
     )
     commands.add_argument(
         '--rebuild-fts',
@@ -575,6 +662,10 @@ def main():
     elif args.rotate_secret:
         if not rotate_server_secret():
             sys.exit(1)
+    elif args.setup_totp:
+        setup_totp(args.user)
+    elif args.disable_totp:
+        disable_totp(args.user)
     elif args.migrate_user_preferences:
         if not args.user:
             logger.error("--user USERNAME is required with --migrate-user-preferences")

@@ -527,6 +527,8 @@ Sowohl interaktive Reparaturen als auch `--auto-fix` nehmen die Bibliothekssperr
 | `python database.py --add-user alice --role admin` | Einen Benutzer hinzufügen (fragt nach Passwort) |
 | `python database.py --add-user alice --role user --display-name "Alice"` | Benutzer mit Anzeigenamen hinzufügen |
 | `python database.py --migrate-user-preferences --user alice` | Bewertungen von photos in user_preferences kopieren (endet mit 1, wenn die Tabelle `user_preferences` fehlt) |
+| `python database.py --setup-totp [--user alice]` | Zwei-Schritt-Anmeldung einrichten (fragt einen Code ab) |
+| `python database.py --disable-totp [--user alice]` | Zwei-Schritt-Anmeldung ausschalten |
 
 **`python database.py`** baut außerdem fehlende Galerie-Indizes (siehe [VIEWER.md](VIEWER.md#galerie-indizes-und-zähler-cache)). Führen Sie es bei einer großen Bibliothek einmal vor dem Start des Viewers aus; es kann etwa eine Minute dauern. Sonst baut der Viewer sie im Hintergrund und lehnt währenddessen Speichern ab.
 

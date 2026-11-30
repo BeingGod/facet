@@ -367,6 +367,8 @@ export interface paths {
          *
          *     In multi-user mode: requires username + password.
          *     In legacy mode: requires password only (matches viewer password).
+         *     Either mode also requires ``totp_code`` when the account (or
+         *     ``viewer.totp_secret``) has two-step login configured.
          */
         post: operations["login_api_auth_login_post"];
         delete?: never;
@@ -1591,7 +1593,7 @@ export interface paths {
          *
          *     Supports three download types via the ``type`` query parameter:
          *
-         *     - ``original`` — serve the file as-is (JPG/HEIF) or rawpy-converted (RAW).
+         *     - ``original`` — serve the file as-is, a standalone RAW included.
          *     - ``darktable`` — convert companion RAW with a named darktable profile.
          *     - ``raw`` — serve the companion RAW file as-is.
          *     - ``xmp`` — serve the XMP sidecar of the photo or its companion RAW.
@@ -6319,6 +6321,11 @@ export interface components {
             login_password_required?: boolean;
             /** Multi User */
             multi_user: boolean;
+            /**
+             * Totp Required
+             * @default false
+             */
+            totp_required?: boolean;
             /** User Id */
             user_id?: string | null;
             /** User Role */
@@ -7480,6 +7487,8 @@ export interface components {
         EditionLoginRequest: {
             /** Password */
             password: string;
+            /** Totp Code */
+            totp_code?: string | null;
         };
         /** EmbedMetadataRequest */
         EmbedMetadataRequest: {
@@ -8507,6 +8516,8 @@ export interface components {
         LoginRequest: {
             /** Password */
             password: string;
+            /** Totp Code */
+            totp_code?: string | null;
             /** Username */
             username?: string | null;
         };

@@ -1108,8 +1108,10 @@
     "logout": "Se déconnecter",
     "username": "Nom d'utilisateur",
     "password": "Mot de passe",
+    "totp_code": "Code d'authentification",
     "login": "Se connecter",
     "invalid_credentials": "Identifiants invalides",
+    "invalid_credentials_totp": "Mot de passe ou code d'authentification invalide",
     "error": "Échec de la connexion",
     "config_unreadable": "La configuration du serveur n'a pas pu être lue — consultez le journal du serveur",
     "user_menu": "Menu utilisateur"

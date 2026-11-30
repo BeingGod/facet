@@ -4,6 +4,10 @@ All notable changes to Facet are documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- **Two-step login guards against password guessing.** `python database.py --setup-totp [--user NAME]` adds a 6-digit authenticator-app code (TOTP) to the viewer password, the edition password and multi-user accounts; `--disable-totp` turns it off. A code is valid for ±30 seconds and only once, a wrong code gets the same answer as a wrong password, and switching it on or off signs out existing sessions. See [Two-step login](docs/CONFIGURATION.md#two-step-login).
+
 ## [1.31.0] "Huangpu" — 2026-11-25
 
 ### Added

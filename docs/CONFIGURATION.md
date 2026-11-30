@@ -146,6 +146,24 @@ python database.py --add-user alice --role superadmin --display-name "Alice"
 
 Then edit `scoring_config.json` to set their `directories`.
 
+### Two-step login
+
+A password alone can be guessed by a bot that tries many passwords. Two-step login adds a 6-digit code from an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password, Aegis and others, using TOTP, RFC 6238).
+
+```bash
+python database.py --setup-totp              # single-user: protects viewer.password and viewer.edition_password
+python database.py --setup-totp --user alice # multi-user: protects one account
+python database.py --disable-totp [--user alice]
+```
+
+`--setup-totp` prints a secret and an `otpauth://` link (and a terminal QR code when the `qrcode` package is installed). Add it to the app, then type the current code; the secret is saved only after a correct code. Restart the viewer afterwards.
+
+- The login page and the edition dialog then ask for the code after the password. A wrong code gets the same answer as a wrong password.
+- A code is accepted within ±30 seconds and only once.
+- Turning it on or off signs out existing sessions.
+- The secret is stored like a password (`viewer.totp_secret`, or `users.<name>.totp_secret` in multi-user mode). Keep `scoring_config.json` private.
+- Keep a copy of the secret: if the phone is lost, run `--disable-totp` on the server.
+
 ### Backward compatibility
 
 - No `users` key = single-user mode (unchanged behavior).
@@ -1616,6 +1634,7 @@ Web gallery display and behavior.
 |---------|---------|-------------|
 | `default_category` | `""` | Default category filter |
 | `edition_password` | `""` | Password to unlock edition mode; empty = read-only (except under `trusted_local_editing`) |
+| `totp_secret` | `""` | Two-step login secret set by `python database.py --setup-totp`; empty = off. Ignored in multi-user mode (use `users.<name>.totp_secret`) |
 | `trusted_local_editing` | `false` | Grant edition rights to a browser on the same computer, without a password. See [Trusted Local Editing](#trusted-local-editing) |
 | `place_search_url` | `"https://photon.komoot.io/api"` | Photon endpoint for the gallery's **Search online** lookup; `""` disables it. See [Online place search](#online-place-search) |
 | `map_tile_url` | `""` | Self-hosted basemap tiles for the map surfaces; `""` keeps the OpenStreetMap default. Same-origin path (e.g. `/tiles/{z}/{x}/{y}.png`) or `https://` — `http://` is refused, the CSP only permits 'self' and https images |

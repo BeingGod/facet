@@ -35,6 +35,7 @@ from api.config import (
 
 VIEWER_PASSWORD_KEY = 'password'
 EDITION_PASSWORD_KEY = 'edition_password'
+TOTP_SECRET_KEY = 'totp_secret'
 TRUSTED_LOCAL_EDITING_KEY = 'trusted_local_editing'
 # Still the right advice when viewer.trusted_local_editing is on: that opt-in
 # never applies once an edition password is set, and a request it refuses
@@ -60,8 +61,15 @@ def password_generation(password_key: str) -> str:
     the password changes and discloses nothing about it. Tokens carry it, which
     is what lets a password change age out tokens minted under the previous one:
     multi-user credentials and roles have their own generation below.
+
+    A configured ``viewer.totp_secret`` is folded in, so turning two-step login
+    on, or replacing its secret, ages out every session minted without it. An
+    install without one keeps the digest it always had.
     """
     stored = VIEWER_CONFIG.get(password_key, '') or ''
+    totp = legacy_totp_secret()
+    if totp:
+        stored += '\0' + totp
     return hashlib.sha256(stored.encode('utf-8')).hexdigest()[:GENERATION_DIGEST_LENGTH]
 
 
@@ -70,9 +78,36 @@ def account_generation(user: dict) -> str:
 
     Internal MCP JWTs may intentionally carry a lower role than their owner.
     Never replace that ceiling with the current account's role during validation.
+    An account's ``totp_secret`` is part of its credentials, exactly as it is
+    for the single-user generation above.
     """
     stored = str(user.get('password_hash', '')) + '\0' + str(user.get('role', 'user'))
+    totp = account_totp_secret(user)
+    if totp:
+        stored += '\0' + totp
     return hashlib.sha256(stored.encode('utf-8')).hexdigest()
+
+
+def legacy_totp_secret() -> str:
+    """The single-user ``viewer.totp_secret``; empty when two-step login is off."""
+    value = VIEWER_CONFIG.get(TOTP_SECRET_KEY, '')
+    return value.strip() if isinstance(value, str) else ''
+
+
+def account_totp_secret(user: Optional[dict]) -> str:
+    """A multi-user account's ``totp_secret``; empty when it has none."""
+    value = (user or {}).get(TOTP_SECRET_KEY, '')
+    return value.strip() if isinstance(value, str) else ''
+
+
+def any_account_totp_enabled() -> bool:
+    """Whether any configured account has two-step login.
+
+    The login form cannot know who is signing in before the username is sent,
+    so in multi-user mode it shows the code field when any account needs it.
+    """
+    from api.config import get_user_configs
+    return any(account_totp_secret(u) for u in get_user_configs().values())
 
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:

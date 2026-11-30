@@ -1108,8 +1108,10 @@
     "logout": "Esci",
     "username": "Nome utente",
     "password": "Password",
+    "totp_code": "Codice di autenticazione",
     "login": "Accedi",
     "invalid_credentials": "Credenziali non valide",
+    "invalid_credentials_totp": "Password o codice di autenticazione non validi",
     "error": "Accesso non riuscito",
     "config_unreadable": "Impossibile leggere la configurazione del server — controlla il log del server",
     "user_menu": "Menu utente"

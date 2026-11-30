@@ -82,6 +82,13 @@ interface ReleaseCheck {
         <mat-label>{{ I18N.edition.password_placeholder | translate }}</mat-label>
         <input matInput type="password" [(ngModel)]="password" (keyup.enter)="submit()" />
       </mat-form-field>
+      @if (auth.totpRequired()) {
+        <mat-form-field class="w-full">
+          <mat-label>{{ I18N.auth.totp_code | translate }}</mat-label>
+          <input matInput [(ngModel)]="totpCode" (keyup.enter)="submit()"
+                 inputmode="numeric" autocomplete="one-time-code" maxlength="7" />
+        </mat-form-field>
+      }
       @if (error()) {
         <p class="text-red-400 text-sm">{{ error()! | translate }}</p>
       }
@@ -95,8 +102,9 @@ interface ReleaseCheck {
 export class EditionDialogComponent {
   protected readonly I18N = i18nKeys();
   private dialogRef = inject(MatDialogRef<EditionDialogComponent>);
-  private auth = inject(AuthService);
+  protected auth = inject(AuthService);
   protected password = '';
+  protected totpCode = '';
   /** The translation key to show, or null while there is nothing to report.
    *  A key rather than a boolean because the failures differ: a wrong
    *  password, a server that could not read its own config and is refusing
@@ -106,15 +114,17 @@ export class EditionDialogComponent {
 
   async submit(): Promise<void> {
     this.error.set(null);
-    const outcome = await this.auth.editionLogin(this.password);
+    const totp = this.auth.totpRequired();
+    const outcome = await this.auth.editionLogin(this.password, totp ? this.totpCode.trim() : undefined);
     if (outcome === 'ok') {
       this.dialogRef.close(true);
       return;
     }
+    if (outcome === 'invalid') this.totpCode = '';
     this.error.set(
       outcome === 'unavailable' ? I18N.auth.config_unreadable
         : outcome === 'rate_limited' ? I18N.errors.rate_limited
-          : I18N.edition.invalid_password,
+          : totp ? I18N.auth.invalid_credentials_totp : I18N.edition.invalid_password,
     );
   }
 }

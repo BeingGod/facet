@@ -1133,8 +1133,10 @@
     "logout": "Log out",
     "username": "Username",
     "password": "Password",
+    "totp_code": "Authenticator code",
     "login": "Log in",
     "invalid_credentials": "Invalid credentials",
+    "invalid_credentials_totp": "Invalid password or authenticator code",
     "error": "Login failed",
     "config_unreadable": "Server configuration could not be read — check the server log",
     "user_menu": "User menu"
