@@ -159,16 +159,33 @@ class TestThumbnailRenderedFromOriginal:
         assert _image_size(resp.content) == (1920, 1280)
         assert resp.headers["cache-control"] == "private, no-cache, must-revalidate"
 
-    def test_every_size_above_640_shares_one_1920_render(self, client, photo):
+    def test_every_size_from_641_to_1920_shares_one_1920_render(self, client, photo):
         path = photo(original=_make_jpeg_bytes((3000, 2000)))
 
         with mock.patch("utils.image_loading.load_display_image",
                         wraps=image_loading.load_display_image) as load:
             sizes = {_image_size(self._get(client, path, size).content)
-                     for size in (641, 1280, 1920, 100000)}
+                     for size in (641, 1280, 1920)}
 
         assert sizes == {(1920, 1280)}
         assert load.call_count == 1
+
+    def test_every_size_above_1920_shares_one_4096_detail_render(self, client, photo):
+        path = photo(original=_make_jpeg_bytes((6000, 4000)))
+
+        with mock.patch("utils.image_loading.load_display_image",
+                        wraps=image_loading.load_display_image) as load:
+            sizes = {_image_size(self._get(client, path, size).content)
+                     for size in (1921, 4096, 100000)}
+            assert _image_size(self._get(client, path, 1920).content) == (1920, 1280)
+
+        assert sizes == {(4096, 2731)}
+        assert load.call_count == 2
+
+    def test_the_detail_render_never_upscales_a_small_original(self, client, photo):
+        path = photo(original=_make_jpeg_bytes((3000, 2000)))
+
+        assert _image_size(self._get(client, path, 4096).content) == (3000, 2000)
 
     def test_never_upscales_a_small_original(self, client, photo):
         path = photo(original=_make_jpeg_bytes((1200, 800)))

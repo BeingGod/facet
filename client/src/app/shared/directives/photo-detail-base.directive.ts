@@ -6,7 +6,7 @@ import { Photo, hasExifFields } from '../models/photo.model';
 import { ApiService } from '../../core/services/api.service';
 import { AuthService } from '../../core/services/auth.service';
 import { I18nService } from '../../core/services/i18n.service';
-import { thumbnailUrl } from '../pipes/thumbnail-url.pipe';
+import { DETAIL_PREVIEW_EDGE, thumbnailUrl } from '../pipes/thumbnail-url.pipe';
 import { SharedAlbumMediaScope, sharedAlbumMediaUrl } from '../utils/shared-album-media';
 import type { DisplayedRendition } from '../../features/gallery/synced-zoom.component';
 
@@ -30,7 +30,14 @@ export abstract class PhotoDetailBase {
   protected readonly fullImageLoaded = computed(() => !!this.fullImageUrl() && this.loadedImageUrl() === this.fullImageUrl());
   protected readonly sourceRendition = signal<DisplayedRendition>({ kind: 'source', phase: 'loading' });
   protected readonly thumbnailRendition = signal<DisplayedRendition>({ kind: 'thumbnail', phase: 'loading' });
-  protected readonly displayedRendition = computed(() => this.fullImageLoaded() ? this.sourceRendition() : this.thumbnailRendition());
+  protected readonly previewRendition = signal<DisplayedRendition>({ kind: 'preview', phase: 'loading' });
+  protected readonly previewLoaded = computed(() => this.previewRendition().phase === 'ready');
+  protected readonly displayedRendition = computed(() => this.fullImageLoaded() ? this.sourceRendition()
+    : this.previewLoaded() ? this.previewRendition() : this.thumbnailRendition());
+  /** Path whose original was asked for. A view that shows the detail preview
+   *  loads the multi-megabyte original only once the user zooms past fit. */
+  private readonly fullImageWantedFor = signal<string | null>(null);
+  protected readonly fullImageWanted = computed(() => !!this.photo() && this.fullImageWantedFor() === this.photo()!.path);
   private readonly imageAttempt = signal(0);
   private readonly imageSession = randomUuid();
   protected readonly translatingCaption = signal(false);
@@ -65,6 +72,14 @@ export abstract class PhotoDetailBase {
   private readonly thumbnailResetEffect = effect(() => {
     this.thumbnailImageUrl();
     this.thumbnailRendition.set({ kind: 'thumbnail', phase: 'loading' });
+  });
+  protected readonly previewImageUrl = computed(() => {
+    const p = this.photo();
+    return p ? thumbnailUrl(p.path, DETAIL_PREVIEW_EDGE, p.preview_revision, this.sharedAlbumMedia()) : '';
+  });
+  private readonly previewResetEffect = effect(() => {
+    this.previewImageUrl();
+    this.previewRendition.set({ kind: 'preview', phase: 'loading' });
   });
 
   protected readonly hasExif = computed(() => {
@@ -132,12 +147,25 @@ export abstract class PhotoDetailBase {
     this.thumbnailRendition.set(failed ? { kind: 'thumbnail', phase: 'failed' } : { kind: 'thumbnail', phase: 'ready', width: img.naturalWidth, height: img.naturalHeight });
   }
 
+  protected onPreviewState(event: Event, failed = false): void {
+    const img = this.currentImage(event, this.previewImageUrl());
+    if (!img || (!failed && (!img.complete || !img.naturalWidth || !img.naturalHeight))) return;
+    this.previewRendition.set(failed ? { kind: 'preview', phase: 'failed' } : { kind: 'preview', phase: 'ready', width: img.naturalWidth, height: img.naturalHeight });
+  }
+
+  protected requestFullImage(): void {
+    const p = this.photo();
+    if (p && this.fullImageWantedFor() !== p.path) this.fullImageWantedFor.set(p.path);
+  }
+
   private currentImage(event: Event, expected: string): HTMLImageElement | null {
     const img = event.target;
     return this.imageOwner === this.editionAuth.identity() && expected && img instanceof HTMLImageElement && (img.currentSrc || img.src) === new URL(expected, document.baseURI).href ? img : null;
   }
 
   protected retryFullImage(): void {
-    if (this.imageOwner === this.editionAuth.identity()) this.imageAttempt.update(value => value + 1);
+    if (this.imageOwner !== this.editionAuth.identity()) return;
+    this.requestFullImage();
+    this.imageAttempt.update(value => value + 1);
   }
 }

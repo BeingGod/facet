@@ -33,11 +33,14 @@ router = APIRouter(tags=["thumbnails"])
 
 _thumbnail_cache_size = VIEWER_CONFIG.get('performance', {}).get('thumbnail_cache_size', 2000)
 
-# Anything above 640 gets one fixed-size render, so `size` can't pull the full
-# original or fill the cache with one entry per value.
+# Anything above 640 gets one of two fixed-size renders, so `size` can't pull the
+# full original or fill the cache with one entry per value: up to 1920 the grid
+# and darkroom render, above it the photo page's zoomable detail preview.
 _STORED_THUMBNAIL_SIZE = 640
 _RENDERED_SIZE = 1920
 _RENDERED_JPEG_QUALITY = 85
+_DETAIL_SIZE = 4096
+_DETAIL_JPEG_QUALITY = 90
 # Renders decode originals on the shared threadpool, so cap them.
 _RENDER_SLOTS = 4
 _render_slots = threading.BoundedSemaphore(_RENDER_SLOTS)
@@ -196,15 +199,16 @@ def _get_or_resize(photo_path: str, thumbnail_bytes: bytes, size: int) -> bytes:
 
 @lru_cache(maxsize=32)
 def _render_from_original_cached(file_path: str, mtime: float,
-                                 sequence_kind: Optional[str], revision: Optional[str] = None) -> bytes:
+                                 sequence_kind: Optional[str], revision: Optional[str] = None,
+                                 edge: int = _RENDERED_SIZE) -> bytes:
     from api.raw_processing import load_viewer_image
     from utils import image_transforms
 
+    quality = _DETAIL_JPEG_QUALITY if edge == _DETAIL_SIZE else _RENDERED_JPEG_QUALITY
     with _image_render_budget(file_path):
-        img = load_viewer_image(file_path, sequence_kind, max_edge=_RENDERED_SIZE)
+        img = load_viewer_image(file_path, sequence_kind, max_edge=edge)
         # Keep the slot through encoding while the full pixel plane is alive.
-        blob = image_transforms.generate_photo_thumbnail(
-            img, _RENDERED_SIZE, _RENDERED_JPEG_QUALITY)
+        blob = image_transforms.generate_photo_thumbnail(img, edge, quality)
         del img
     if not image_transforms.thumbnail_has_signal(blob):
         # A truncated RW2 decodes to an all-zero frame without raising.
@@ -224,11 +228,11 @@ _no_signal_renders: dict[tuple, bool] = {}
 _no_signal_lock = threading.Lock()
 
 
-def _known_no_signal(key: tuple[str, float, Optional[str], Optional[str]]) -> bool:
+def _known_no_signal(key: tuple) -> bool:
     return key in _no_signal_renders
 
 
-def _remember_no_signal(key: tuple[str, float, Optional[str], Optional[str]]) -> None:
+def _remember_no_signal(key: tuple) -> None:
     with _no_signal_lock:
         if len(_no_signal_renders) >= _NO_SIGNAL_CACHE_SIZE:
             _no_signal_renders.pop(next(iter(_no_signal_renders)), None)
@@ -262,7 +266,7 @@ def _coalesced_image(key: tuple, render: Callable[[], Optional[bytes]]) -> Optio
             del _render_inflight[key]
 
 
-def _coalesced_render(key: tuple[str, float, Optional[str], Optional[str]]) -> Optional[bytes]:
+def _coalesced_render(key: tuple) -> Optional[bytes]:
     def render():
         try:
             return None if _known_no_signal(key) else _render_from_original_cached(*key)
@@ -287,7 +291,8 @@ def _bind_preview_etag(response: Response, revision: str) -> None:
     response.headers['etag'] = '"' + hashlib.sha256((response.headers['etag'] + revision).encode()).hexdigest() + '"'
 
 
-def _render_from_original(path: str, sequence_kind: Optional[str], revision: Optional[str] = None) -> Optional[bytes]:
+def _render_from_original(path: str, sequence_kind: Optional[str], revision: Optional[str] = None,
+                          edge: int = _RENDERED_SIZE) -> Optional[bytes]:
     """None when the original can't be rendered."""
     try:
         disk = resolve_photo_disk_path(path)
@@ -295,6 +300,8 @@ def _render_from_original(path: str, sequence_kind: Optional[str], revision: Opt
         return None
     try:
         key = (disk, os.path.getmtime(disk), sequence_kind, revision)
+        if edge != _RENDERED_SIZE:
+            key += (edge,)
         if _known_no_signal(key):
             return None
         return _coalesced_render(key)
@@ -315,8 +322,9 @@ def get_thumbnail(
 ):
     """Get photo thumbnail.
 
-    A ``size`` above 640 is rendered from the original at up to 1920 px. If that
-    fails, or the render has no signal, the stored thumbnail is served. Every
+    A ``size`` above 640 is rendered from the original at up to 1920 px, and one
+    above 1920 at up to 4096 px (the photo page's detail preview). If that fails,
+    or the render has no signal, the stored thumbnail is served. Every
     image response carries the private ``no-cache`` headers (see
     ``_private_image_headers``) with an ETag, so a client revalidates each time.
     """
@@ -338,7 +346,10 @@ def _thumbnail_response(request: Request, path: str, size: Optional[int], row):
     if size and size > _STORED_THUMBNAIL_SIZE:
         # The bytes depend on (mtime, sequence_kind); a render that fails or has
         # no signal falls through to the stored thumbnail.
-        rendered = _render_from_original(path, row['sequence_kind'], row['preview_revision'])
+        if size > _RENDERED_SIZE:
+            rendered = _render_from_original(path, row['sequence_kind'], row['preview_revision'], _DETAIL_SIZE)
+        else:
+            rendered = _render_from_original(path, row['sequence_kind'], row['preview_revision'])
         if rendered is not None:
             return _cached_image_response(rendered, request)
     return _cached_image_response(row['thumbnail'], request)
