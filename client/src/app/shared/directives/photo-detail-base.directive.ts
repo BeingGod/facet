@@ -31,7 +31,9 @@ export abstract class PhotoDetailBase {
   protected readonly sourceRendition = signal<DisplayedRendition>({ kind: 'source', phase: 'loading' });
   protected readonly thumbnailRendition = signal<DisplayedRendition>({ kind: 'thumbnail', phase: 'loading' });
   protected readonly previewRendition = signal<DisplayedRendition>({ kind: 'preview', phase: 'loading' });
-  protected readonly previewLoaded = computed(() => this.previewRendition().phase === 'ready');
+  private readonly loadedPreviewUrl = signal<string | null>(null);
+  protected readonly previewLoaded = computed(() => this.previewRendition().phase === 'ready'
+    && !!this.previewImageUrl() && this.loadedPreviewUrl() === this.previewImageUrl());
   protected readonly displayedRendition = computed(() => this.fullImageLoaded() ? this.sourceRendition()
     : this.previewLoaded() ? this.previewRendition() : this.thumbnailRendition());
   /** Path whose original was asked for. A view that shows the detail preview
@@ -78,7 +80,9 @@ export abstract class PhotoDetailBase {
     return p ? thumbnailUrl(p.path, DETAIL_PREVIEW_EDGE, p.preview_revision, this.sharedAlbumMedia()) : '';
   });
   private readonly previewResetEffect = effect(() => {
-    this.previewImageUrl();
+    const url = this.previewImageUrl();
+    if (url && untracked(this.loadedPreviewUrl) === url) return;
+    this.loadedPreviewUrl.set(null);
     this.previewRendition.set({ kind: 'preview', phase: 'loading' });
   });
 
@@ -150,6 +154,7 @@ export abstract class PhotoDetailBase {
   protected onPreviewState(event: Event, failed = false): void {
     const img = this.currentImage(event, this.previewImageUrl());
     if (!img || (!failed && (!img.complete || !img.naturalWidth || !img.naturalHeight))) return;
+    this.loadedPreviewUrl.set(failed ? null : this.previewImageUrl());
     this.previewRendition.set(failed ? { kind: 'preview', phase: 'failed' } : { kind: 'preview', phase: 'ready', width: img.naturalWidth, height: img.naturalHeight });
   }
 

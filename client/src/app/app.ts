@@ -1,11 +1,11 @@
 import { pathOf } from './shared/utils/url-path';
 import { Component, inject, computed, signal, effect, untracked, OnInit, ChangeDetectionStrategy, DestroyRef, ElementRef, viewChild, afterRenderEffect } from '@angular/core';
-import { NgTemplateOutlet } from '@angular/common';
+import { Location, NgTemplateOutlet } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HttpContext } from '@angular/common/http';
-import { Router, RouterOutlet, RouterLink, NavigationEnd } from '@angular/router';
+import { Router, RouterOutlet, RouterLink, NavigationEnd, NavigationStart } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { filter, map, firstValueFrom } from 'rxjs';
+import { filter, map, firstValueFrom, take } from 'rxjs';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { SwUpdate, VersionReadyEvent } from '@angular/service-worker';
 import { MatToolbarModule } from '@angular/material/toolbar';
@@ -359,17 +359,26 @@ export class App implements OnInit {
 
   private readonly snackBar = inject(MatSnackBar);
   private readonly swUpdate = inject(SwUpdate, { optional: true });
+  private readonly appLocation = inject(Location);
 
-  /** Offer a reload when the service worker has installed a new version. */
+  /** Offer a reload when the service worker has installed a new version, and
+   *  take the next in-app navigation as a document load onto it: otherwise a
+   *  page opened right after a deploy keeps running the cached bundle. */
   private setupUpdateNotifications(): void {
     if (!this.swUpdate?.isEnabled) return;
     this.swUpdate.versionUpdates
-      .pipe(filter((e): e is VersionReadyEvent => e.type === 'VERSION_READY'))
+      .pipe(filter((e): e is VersionReadyEvent => e.type === 'VERSION_READY'), take(1))
       .subscribe(() => {
         const ref = this.snackBar.open(
           this.i18n.t(I18N.pwa.update_available), this.i18n.t(I18N.pwa.reload),
         );
         ref.onAction().subscribe(() => location.reload());
+        this.router.events
+          .pipe(filter((e): e is NavigationStart => e instanceof NavigationStart), take(1))
+          .subscribe(e => {
+            if (e.navigationTrigger === 'popstate') location.reload();
+            else location.assign(this.appLocation.prepareExternalUrl(e.url));
+          });
       });
   }
 

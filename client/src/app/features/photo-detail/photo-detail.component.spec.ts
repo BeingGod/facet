@@ -1561,6 +1561,16 @@ describe('PhotoDetailComponent', () => {
       fixture.destroy();
     });
 
+    it('keeps a cached preview that finished before its reset effect ran', () => {
+      createComponent();
+      component.photo.set(samplePhoto);
+      const view: any = component;
+      view.onPreviewState({ target: decodedImage(view.previewImageUrl()) });
+      expect(view.previewLoaded()).toBe(true);
+      TestBed.tick();
+      expect(view.previewLoaded()).toBe(true);
+    });
+
     it('does not load the next photo\'s original when navigating while zoomed in', () => {
       createComponent();
       const fixture = TestBed.createComponent(PhotoDetailComponent);

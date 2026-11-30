@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { DefaultUrlSerializer, Router, TitleStrategy, provideRouter } from '@angular/router';
+import { DefaultUrlSerializer, NavigationStart, Router, TitleStrategy, provideRouter } from '@angular/router';
 import { Component, Provider, TemplateRef, signal, viewChild } from '@angular/core';
 import { NEVER, Subject, of } from 'rxjs';
 import { App } from './app';
@@ -224,6 +224,39 @@ describe('App', () => {
       versionUpdates.next({ type: 'VERSION_READY' });
       expect(open).toHaveBeenCalledWith(I18N.pwa.update_available, I18N.pwa.reload);
       expect(onAction).toHaveBeenCalled();
+    });
+
+    it('loads the next in-app navigation from a ready version', () => {
+      const { app, versionUpdates } = withSw(true);
+      const events = new Subject<unknown>();
+      (app as any).router = { events };
+      const reload = vi.fn(), assign = vi.fn();
+      vi.stubGlobal('location', { ...window.location, reload, assign });
+      try {
+        (app as any).setupUpdateNotifications();
+        events.next(new NavigationStart(1, '/photo?path=%2Fa.jpg', 'imperative'));
+        expect(assign).not.toHaveBeenCalled();
+        versionUpdates.next({ type: 'VERSION_READY' });
+        events.next(new NavigationStart(2, '/photo?path=%2Fa.jpg', 'imperative'));
+        expect(assign).toHaveBeenCalledWith('/photo?path=%2Fa.jpg');
+        events.next(new NavigationStart(3, '/', 'popstate'));
+        expect(reload).not.toHaveBeenCalled();
+      } finally { vi.unstubAllGlobals(); }
+    });
+
+    it('reloads a Back navigation onto a ready version', () => {
+      const { app, versionUpdates } = withSw(true);
+      const events = new Subject<unknown>();
+      (app as any).router = { events };
+      const reload = vi.fn(), assign = vi.fn();
+      vi.stubGlobal('location', { ...window.location, reload, assign });
+      try {
+        (app as any).setupUpdateNotifications();
+        versionUpdates.next({ type: 'VERSION_READY' });
+        events.next(new NavigationStart(1, '/', 'popstate'));
+        expect(reload).toHaveBeenCalled();
+        expect(assign).not.toHaveBeenCalled();
+      } finally { vi.unstubAllGlobals(); }
     });
 
     it('ignores version events other than VERSION_READY', () => {
