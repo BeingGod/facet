@@ -2468,9 +2468,8 @@
     "use_group_picture": "Usar como foto deste grupo",
     "picture_set": "Foto atualizada",
     "unassign_error": "Não foi possível retirar este rosto da pessoa",
-    "box_mode_off": "Molduras dos rostos: desligadas (clique: ao passar o mouse)",
-    "box_mode_hover": "Molduras dos rostos: ao passar o mouse (clique: sempre)",
-    "box_mode_always": "Molduras dos rostos: sempre (clique: desligadas)"
+    "boxes_show": "Mostrar molduras de rostos e objetos",
+    "boxes_hide": "Ocultar molduras de rostos e objetos"
   },
   "person_selector": {
     "create_new": "Criar nova pessoa",

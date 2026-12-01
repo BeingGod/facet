@@ -1,5 +1,3 @@
-import { I18N } from '../../core/i18n/keys';
-
 /**
  * How the photo page draws face boxes: ``off`` draws none and makes the face layer
  * inert, ``hover`` shows them under the pointer or keyboard focus, ``always`` keeps
@@ -7,45 +5,21 @@ import { I18N } from '../../core/i18n/keys';
  */
 export type FaceBoxMode = 'off' | 'hover' | 'always';
 
-/** The toolbar button's cycle, starting from the default. */
-export const FACE_BOX_MODES: readonly FaceBoxMode[] = ['hover', 'always', 'off'];
+/** Whether the photo page draws its face and object boxes, remembered per browser. */
+export const PHOTO_BOXES_KEY = 'facet_photo_boxes';
 
-export const FACE_BOX_MODE_KEY = 'facet_face_box_mode';
-
-/** The mode after ``mode`` in the cycle. */
-export function nextFaceBoxMode(mode: FaceBoxMode): FaceBoxMode {
-  return FACE_BOX_MODES[(FACE_BOX_MODES.indexOf(mode) + 1) % FACE_BOX_MODES.length];
-}
-
-/** Icon per mode (classic Material Icons ligatures, as the project's font ships). */
-export const FACE_BOX_MODE_ICONS: Record<FaceBoxMode, string> = {
-  off: 'face_retouching_off',
-  hover: 'crop_free',
-  always: 'face',
-};
-
-/** Tooltip and label per mode, naming it and what a click switches to. */
-export const FACE_BOX_MODE_LABELS: Record<FaceBoxMode, string> = {
-  off: I18N.photo_faces.box_mode_off,
-  hover: I18N.photo_faces.box_mode_hover,
-  always: I18N.photo_faces.box_mode_always,
-};
-
-/** The mode remembered by this browser, ``hover`` when none is stored. */
-export function readFaceBoxMode(storage: Storage | null = safeStorage()): FaceBoxMode {
-  if (!storage) return 'hover';
+/** The remembered choice; the boxes stay hidden until the user shows them. */
+export function readPhotoBoxesShown(storage: Storage | null = safeStorage()): boolean {
   try {
-    const stored = storage.getItem(FACE_BOX_MODE_KEY);
-    if (stored === 'off' || stored === 'hover' || stored === 'always') return stored;
-    return 'hover';
+    return storage?.getItem(PHOTO_BOXES_KEY) === 'on';
   } catch {
-    return 'hover';
+    return false;
   }
 }
 
-export function writeFaceBoxMode(mode: FaceBoxMode, storage: Storage | null = safeStorage()): void {
+export function writePhotoBoxesShown(shown: boolean, storage: Storage | null = safeStorage()): void {
   try {
-    storage?.setItem(FACE_BOX_MODE_KEY, mode);
+    storage?.setItem(PHOTO_BOXES_KEY, shown ? 'on' : 'off');
   } catch {
     // private window or blocked storage: the choice lasts for this page only
   }

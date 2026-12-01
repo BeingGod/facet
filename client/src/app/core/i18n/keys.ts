@@ -2507,9 +2507,8 @@ export const I18N = {
     use_group_picture: "photo_faces.use_group_picture",
     picture_set: "photo_faces.picture_set",
     unassign_error: "photo_faces.unassign_error",
-    box_mode_off: "photo_faces.box_mode_off",
-    box_mode_hover: "photo_faces.box_mode_hover",
-    box_mode_always: "photo_faces.box_mode_always",
+    boxes_show: "photo_faces.boxes_show",
+    boxes_hide: "photo_faces.boxes_hide",
   },
   person_selector: {
     create_new: "person_selector.create_new",

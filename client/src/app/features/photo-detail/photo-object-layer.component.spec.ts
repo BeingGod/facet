@@ -46,6 +46,26 @@ describe('PhotoObjectLayerComponent', () => {
     expect(api.get).toHaveBeenCalledTimes(2);
   });
 
+  it('draws nothing and offers no retry while hidden', async () => {
+    const fixture = render();
+    api.get.mockReturnValue(throwError(() => new Error('network')));
+    fixture.componentRef.setInput('visible', false);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.canRetry()).toBe(false);
+    fixture.componentRef.setInput('visible', true);
+    expect(fixture.componentInstance.canRetry()).toBe(true);
+    api.get.mockReturnValue(of({ objects }));
+    await fixture.componentInstance.retry();
+    fixture.componentRef.setInput('visible', false);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('svg')).toBeNull();
+    fixture.componentRef.setInput('visible', true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('text').textContent.trim()).toBe('cake');
+  });
+
   it('offers a retry after each failed read and recovers the boxes', async () => {
     const fixture = render();
     api.get.mockReturnValue(throwError(() => new Error('network')));

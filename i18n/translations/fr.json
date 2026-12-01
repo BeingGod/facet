@@ -2468,9 +2468,8 @@
     "use_group_picture": "Utiliser comme photo de ce groupe",
     "picture_set": "Photo mise à jour",
     "unassign_error": "Impossible de retirer ce visage de cette personne",
-    "box_mode_off": "Cadres des visages : désactivés (clic : au survol)",
-    "box_mode_hover": "Cadres des visages : au survol (clic : toujours)",
-    "box_mode_always": "Cadres des visages : toujours (clic : désactivés)"
+    "boxes_show": "Afficher les cadres des visages et des objets",
+    "boxes_hide": "Masquer les cadres des visages et des objets"
   },
   "person_selector": {
     "create_new": "Créer une nouvelle personne",

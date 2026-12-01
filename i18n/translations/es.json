@@ -2468,9 +2468,8 @@
     "use_group_picture": "Usar como foto de este grupo",
     "picture_set": "Foto actualizada",
     "unassign_error": "No se pudo quitar esta cara de la persona",
-    "box_mode_off": "Recuadros de caras: desactivados (clic: al pasar el ratón)",
-    "box_mode_hover": "Recuadros de caras: al pasar el ratón (clic: siempre)",
-    "box_mode_always": "Recuadros de caras: siempre (clic: desactivados)"
+    "boxes_show": "Mostrar recuadros de caras y objetos",
+    "boxes_hide": "Ocultar recuadros de caras y objetos"
   },
   "person_selector": {
     "create_new": "Crear nueva persona",

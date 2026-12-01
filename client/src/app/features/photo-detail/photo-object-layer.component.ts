@@ -1,4 +1,4 @@
-import {ChangeDetectionStrategy, Component, DestroyRef, effect, inject, input, signal} from '@angular/core';
+import {ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, input, signal} from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ApiService } from '../../core/services/api.service';
 import type { components } from '../../core/api/schema';
@@ -16,7 +16,7 @@ export type PhotoObject = components['schemas']['PhotoObject'];
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'absolute inset-0 pointer-events-none' },
   template: `
-    @if (objects().length && imageWidth() && imageHeight()) {
+    @if (visible() && objects().length && imageWidth() && imageHeight()) {
       <svg class="w-full h-full" [attr.viewBox]="'0 0 ' + imageWidth() + ' ' + imageHeight()"
         preserveAspectRatio="xMidYMid meet" [style.transform]="transform()" aria-hidden="true">
         @for (o of objects(); track o.id) {
@@ -42,8 +42,11 @@ export class PhotoObjectLayerComponent {
   readonly transform = input<string>('');
   /** Bump to re-read the objects after the editor changed them. */
   readonly revision = input(0);
+  /** Off: no boxes and no retry chip; the objects are still read, so showing them is instant. */
+  readonly visible = input(true);
   readonly objects = signal<PhotoObject[]>([]);
-  readonly canRetry = signal(false);
+  private readonly loadFailed = signal(false);
+  readonly canRetry = computed(() => this.loadFailed() && this.visible());
   private generation = 0;
   private shownPath = '';
 
@@ -67,12 +70,12 @@ export class PhotoObjectLayerComponent {
     // boxes until it lands; only a new photo blanks the previous one's.
     if (path !== this.shownPath) this.objects.set([]);
     this.shownPath = path;
-    this.canRetry.set(false);
+    this.loadFailed.set(false);
     return firstValueFrom(
       this.api.get<components['schemas']['PhotoObjectsResponse']>('/photo/objects', { path }))
       .then((res) => {
         if (!this.destroyRef.destroyed && token === this.generation && path === this.path()) {
-          this.canRetry.set(false);
+          this.loadFailed.set(false);
           this.objects.set(res?.objects ?? []);
         }
       })
@@ -81,7 +84,7 @@ export class PhotoObjectLayerComponent {
         // so instead of silently dropping every box they were shown.
         if (!this.destroyRef.destroyed && token === this.generation && path === this.path()) {
           this.objects.set([]);
-          this.canRetry.set(true);
+          this.loadFailed.set(true);
         }
       });
   }

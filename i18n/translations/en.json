@@ -2493,9 +2493,8 @@
     "use_group_picture": "Use as this group's picture",
     "picture_set": "Picture updated",
     "unassign_error": "Could not take this face off its person",
-    "box_mode_off": "Face boxes: off (click: on hover)",
-    "box_mode_hover": "Face boxes: on hover (click: always)",
-    "box_mode_always": "Face boxes: always (click: off)"
+    "boxes_show": "Show face and object boxes",
+    "boxes_hide": "Hide face and object boxes"
   },
   "person_selector": {
     "create_new": "Create new person",
