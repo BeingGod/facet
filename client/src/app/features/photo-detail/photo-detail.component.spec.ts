@@ -1525,9 +1525,8 @@ describe('PhotoDetailComponent', () => {
       const view: any = fixture.componentInstance;
       view.photo.set(samplePhoto as never);
       fixture.detectChanges();
-      view.requestFullImage(); fixture.detectChanges();
       const before = [...fixture.nativeElement.querySelectorAll('div.cursor-grab > img')];
-      expect(before).toHaveLength(4);
+      expect(before).toHaveLength(3);
       view.photo.set({ ...samplePhoto, path: '/new.jpg' } as never);
       fixture.detectChanges();
       const after = [...fixture.nativeElement.querySelectorAll('div.cursor-grab > img')];
@@ -1544,81 +1543,35 @@ describe('PhotoDetailComponent', () => {
     const sourceImages = (root: HTMLElement) => [...root.querySelectorAll<HTMLImageElement>('[data-photo-canvas] > img')]
       .filter(img => img.getAttribute('src')?.startsWith('/image?'));
 
-    it('shows a 4096 px preview and loads the original only once the user zooms in', () => {
+    it('loads the original straight away and shows it once loaded', () => {
       createComponent();
       const fixture = TestBed.createComponent(PhotoDetailComponent);
       const view: any = fixture.componentInstance;
       view.photo.set(samplePhoto as never); fixture.detectChanges();
       const root = fixture.nativeElement as HTMLElement;
-      const preview = root.querySelector<HTMLImageElement>('[data-photo-preview]')!;
-      expect(new URL(preview.src).searchParams.get('size')).toBe('4096');
-      expect(sourceImages(root)).toHaveLength(0);
-
-      view.onPreviewState({ target: decodedImage(view.previewImageUrl()) }); fixture.detectChanges();
-      expect(view.displayedRendition()).toEqual({ kind: 'preview', phase: 'ready', width: 4096, height: 2731 });
-      expect(preview.classList).not.toContain('opacity-0');
-
-      root.querySelector<HTMLButtonElement>('app-rendition-readout button[aria-label="gallery.compare.rendition.zoom_in"]')!.click();
-      fixture.detectChanges(); TestBed.tick(); fixture.detectChanges();
-      expect(sourceImages(root)).toHaveLength(1);
-      expect(view.displayedRendition().kind).toBe('preview');
+      expect(root.querySelector('[data-photo-preview]')).toBeNull();
+      const [original] = sourceImages(root);
+      expect(original).toBeTruthy();
+      expect(original.classList).toContain('opacity-0');
+      expect(view.displayedRendition().kind).toBe('thumbnail');
 
       view.onFullImageLoad({ target: decodedImage(view.fullImageUrl(), 8592, 6444) }); fixture.detectChanges();
       expect(view.displayedRendition()).toEqual({ kind: 'source', phase: 'ready', width: 8592, height: 6444 });
-      expect(preview.classList).toContain('opacity-0');
+      expect(original.classList).not.toContain('opacity-0');
       fixture.destroy();
     });
 
-    it('reveals the preview and the original only once they are decoded at full size', async () => {
+    it('reveals the original only once it is decoded at full size', async () => {
       createComponent();
       component.photo.set(samplePhoto);
       const view: any = component;
-      const decodes: Array<() => void> = [];
+      const decodes: (() => void)[] = [];
       const withDecode = (img: HTMLImageElement) => Object.assign(img, { decode: () => new Promise<void>(resolve => decodes.push(resolve)) });
-      view.onPreviewState({ target: withDecode(decodedImage(view.previewImageUrl())) });
-      view.requestFullImage();
       view.onFullImageLoad({ target: withDecode(decodedImage(view.fullImageUrl(), 8592, 6444)) });
-      expect(view.previewLoaded()).toBe(false);
       expect(view.fullImageLoaded()).toBe(false);
       decodes.forEach(resolve => resolve());
       await Promise.resolve(); await Promise.resolve();
-      expect(view.previewLoaded()).toBe(true);
       expect(view.displayedRendition()).toEqual({ kind: 'source', phase: 'ready', width: 8592, height: 6444 });
-    });
-
-    it('keeps a cached preview that finished before its reset effect ran', () => {
-      createComponent();
-      component.photo.set(samplePhoto);
-      const view: any = component;
-      view.onPreviewState({ target: decodedImage(view.previewImageUrl()) });
-      expect(view.previewLoaded()).toBe(true);
-      TestBed.tick();
-      expect(view.previewLoaded()).toBe(true);
-    });
-
-    it('does not load the next photo\'s original when navigating while zoomed in', () => {
-      createComponent();
-      const fixture = TestBed.createComponent(PhotoDetailComponent);
-      const view: any = fixture.componentInstance;
-      view.photo.set(samplePhoto as never); fixture.detectChanges();
-      const root = fixture.nativeElement as HTMLElement;
-      root.querySelector<HTMLButtonElement>('app-rendition-readout button[aria-label="gallery.compare.rendition.zoom_in"]')!.click();
-      fixture.detectChanges(); TestBed.tick(); fixture.detectChanges();
-      expect(view.fullImageWanted()).toBe(true);
-
-      view.photo.set({ ...samplePhoto, path: '/new.jpg' } as never);
-      fixture.detectChanges(); TestBed.tick(); fixture.detectChanges();
-      expect(view.fullImageWanted()).toBe(false);
-      expect(sourceImages(root)).toHaveLength(0);
-      fixture.destroy();
-    });
-
-    it('a retry asks for the original even before any zoom', () => {
-      createComponent();
-      component.photo.set(samplePhoto);
-      expect((component as any).fullImageWanted()).toBe(false);
-      (component as any).retryFullImage();
-      expect((component as any).fullImageWanted()).toBe(true);
     });
 
     it('opens and retries a photo on HTTP LAN without randomUUID', () => {

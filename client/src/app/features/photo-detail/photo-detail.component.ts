@@ -11,7 +11,7 @@ import { PhotoRelatedFilesComponent } from './photo-related-files.component';
 import { PhotoAlbumsComponent } from './photo-albums.component';
 import { TimelineFeedCache } from '../timeline/timeline-feed-cache.service';
 import { ContextHelpComponent } from '../../shared/components/context-help/context-help.component';
-import { Component, inject, signal, computed, effect, OnInit, HostListener, DestroyRef, ElementRef, viewChild, ChangeDetectionStrategy, Injector, afterNextRender, untracked } from '@angular/core';
+import { Component, inject, signal, computed, effect, OnInit, HostListener, DestroyRef, ElementRef, viewChild, ChangeDetectionStrategy, Injector, afterNextRender } from '@angular/core';
 import { Location } from '@angular/common';
 import { ActivatedRoute, Router, NavigationStart, NavigationEnd } from '@angular/router';
 import { MatIconModule } from '@angular/material/icon';
@@ -332,21 +332,10 @@ function inDetectedSet(photo: Photo): boolean {
             [src]="thumbnailImageUrl()"
             alt="" aria-hidden="true"
             class="absolute inset-0 w-full h-full object-contain transition-opacity duration-300 pointer-events-none select-none"
-            [class.opacity-0]="fullImageLoaded() || previewLoaded()"
+            [class.opacity-0]="fullImageLoaded()"
             [style.transform]="zoom.transform()"
             (load)="onThumbnailState($event)" (error)="onThumbnailState($event, true)"
           />
-          <!-- A 4096 px render for zooming; the original only loads past fit. -->
-          <img
-            data-photo-preview
-            [src]="previewImageUrl()"
-            alt="" aria-hidden="true"
-            class="absolute inset-0 w-full h-full object-contain transition-opacity duration-300 pointer-events-none select-none"
-            [class.opacity-0]="!previewLoaded() || fullImageLoaded()"
-            [style.transform]="zoom.transform()"
-            (load)="onPreviewState($event)" (error)="onPreviewState($event, true)"
-          />
-          @if (fullImageWanted()) {
           <img
             [src]="fullImageUrl()"
             alt="" aria-hidden="true"
@@ -355,7 +344,6 @@ function inDetectedSet(photo: Photo): boolean {
             (load)="onFullImageLoad($event)" (error)="onFullImageError($event)"
             [style.transform]="zoom.transform()"
           />
-          }
           }
           <p id="photo-inspection-help" class="pointer-events-none absolute top-2 left-2 right-2 z-40 m-0 rounded bg-black/75 px-3 py-2 text-center text-xs text-white invisible group-focus-visible/photo:visible">{{ I18N.photo_detail.inspection.help | translate }}</p>
           @if (collectionNavigation().visible) {
@@ -411,7 +399,7 @@ function inDetectedSet(photo: Photo): boolean {
             ? 'flex shrink-0 items-center gap-1 border-t border-[var(--facet-image-rule)] bg-[var(--facet-image-chrome)] px-4 py-1 text-[var(--facet-image-ink)] cursor-auto'
             : 'absolute bottom-2 right-2 z-10 w-40 max-w-[calc(100%_-_1rem)] rounded bg-black/80 px-2 py-1 text-white shadow cursor-auto'"
             role="presentation" (pointerdown)="$event.stopPropagation()" (dblclick)="$event.stopPropagation()">
-            <app-rendition-readout class="flex-1" [showInfo]="readoutPreferences.visible()" [state]="displayedRendition()" [pending]="!fullImageLoaded() && (fullImageWanted() ? sourceRendition().phase === 'loading' : previewRendition().phase === 'loading')" [attemptFailed]="sourceRendition().phase === 'failed'" [failureLabel]="I18N.photo_detail.rendition.source_failed" [scale]="zoom.scale()" [minimumScale]="1" [maximumScale]="zoom.maximumScale" (zoomStep)="zoom.zoomStep($event)" (fit)="zoom.reset()" (retry)="retryFullImage()" />
+            <app-rendition-readout class="flex-1" [showInfo]="readoutPreferences.visible()" [state]="displayedRendition()" [pending]="sourceRendition().phase === 'loading'" [attemptFailed]="sourceRendition().phase === 'failed'" [failureLabel]="I18N.photo_detail.rendition.source_failed" [scale]="zoom.scale()" [minimumScale]="1" [maximumScale]="zoom.maximumScale" (zoomStep)="zoom.zoomStep($event)" (fit)="zoom.reset()" (retry)="retryFullImage()" />
             @if (readoutPreferences.visible()) {
               <app-context-help [label]="I18N.gallery.compare.rendition.sources" [keys]="[I18N.photo_detail.rendition.note]" [iconOnly]="true" />
             }
@@ -784,19 +772,6 @@ export class PhotoDetailComponent extends PhotoDetailBase implements OnInit {
   protected readonly readoutPreferences = inject(PhotoReadoutPreferences);
   private readonly stackNavigator = viewChild(StackNavigatorComponent);
   private readonly faceLayer = viewChild(PhotoFaceLayerComponent);
-  private readonly zoomPan = viewChild(ZoomPanDirective);
-  /** The zoom of a photo just navigated away from is reset a beat later, so a
-   *  scale seen on the run that first sees a new path is stale. */
-  private zoomPathSeen: string | null = null;
-  private readonly fullImageOnZoomEffect = effect(() => {
-    const path = this.photo()?.path ?? null;
-    const zoomedIn = (this.zoomPan()?.scale() ?? 1) > 1;
-    if (path !== this.zoomPathSeen) {
-      this.zoomPathSeen = path;
-      return;
-    }
-    if (zoomedIn) untracked(() => this.requestFullImage());
-  });
   private readonly personMenu = viewChild(PersonFaceMenuComponent);
   private memberRequest = 0;
   private memberPhoto: { photo: Photo; owner: string } | null = null;

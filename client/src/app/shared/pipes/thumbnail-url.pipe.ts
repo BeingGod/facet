@@ -9,9 +9,6 @@ export const STORED_THUMBNAIL_EDGE = 640;
 /** Edge of the single render the server produces above the threshold (mirrors
  *  `_RENDERED_SIZE`). */
 export const RENDERED_THUMBNAIL_EDGE = 1920;
-/** Edge of the photo page's zoomable detail preview, rendered by the server for
- *  any `size` above `RENDERED_THUMBNAIL_EDGE` (mirrors `_DETAIL_SIZE`). */
-export const DETAIL_PREVIEW_EDGE = 4096;
 /** Bump all library URLs past old public browser entries. Bypass even an older
  *  active service worker, whose thumbnail data cache ignores Cache-Control. */
 export const PRIVATE_IMAGE_URL_VERSION = '3';
