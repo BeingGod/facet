@@ -43,23 +43,6 @@ export class ZoomPanDirective {
     const y = this.panY();
     return s === 1 && x === 0 && y === 0 ? '' : `scale(${s}) translate(${x}px, ${y}px)`;
   });
-  /** The same view as `transform()`, laid out as a real box instead. Safari
-   *  paints a CSS-scaled image from its bitmap at the unscaled size, so a
-   *  zoomed high-resolution image stays soft; an image whose box is the
-   *  zoomed size is drawn from its full pixels. Bind with `[style]` on an
-   *  absolutely positioned image that fills the panel. */
-  readonly frame = computed<Record<string, string> | null>(() => {
-    const s = this.scale();
-    const x = this.panX();
-    const y = this.panY();
-    if (s === 1 && x === 0 && y === 0) return null;
-    return {
-      width: `${s * 100}%`,
-      height: `${s * 100}%`,
-      left: `calc(${(1 - s) * 50}% + ${s * x}px)`,
-      top: `calc(${(1 - s) * 50}% + ${s * y}px)`,
-    };
-  });
   private panStartX = 0;
   private panStartY = 0;
   private panOriginX = 0;

@@ -9,7 +9,6 @@ import { ZoomPanDirective } from './zoom-pan.directive';
   template: `
     <div [appZoomPan]="key()" #zoom="zoomPan">
       <img alt="" [style.transform]="zoom.transform()" />
-      <img alt="" data-frame [style]="zoom.frame()" />
     </div>
   `,
 })
@@ -84,27 +83,6 @@ describe('ZoomPanDirective', () => {
     zoom.zoomStep(40); fixture.detectChanges();
     expect(img.style.transform).toBe('scale(5) translate(0px, 0px)');
     zoom.reset(); fixture.detectChanges(); expect(img.style.transform).toBe('');
-  });
-
-  it('lays out a zoomed image at the zoomed size instead of scaling its bitmap', () => {
-    const zoom = fixture.debugElement.children[0].injector.get(ZoomPanDirective);
-    const framed: HTMLImageElement = fixture.nativeElement.querySelector('[data-frame]');
-    Object.defineProperty(panel, 'clientWidth', { value: 400 });
-    Object.defineProperty(panel, 'clientHeight', { value: 300 });
-    expect(zoom.frame()).toBeNull();
-    zoom.zoomStep(4); fixture.detectChanges();
-    pointer('pointerdown', 0, 0); pointer('pointermove', 40, -20); pointer('pointerup', 40, -20);
-    expect(zoom.panX()).toBe(20);
-    expect(zoom.panY()).toBe(-10);
-    expect(framed.style.transform).toBe('');
-    expect(framed.style.width).toBe('200%');
-    expect(framed.style.height).toBe('200%');
-    expect(framed.style.left).toBe('calc(-50% + 40px)');
-    expect(framed.style.top).toBe('calc(-50% - 20px)');
-    zoom.reset(); fixture.detectChanges();
-    expect(zoom.frame()).toBeNull();
-    expect(framed.style.width).toBe('');
-    expect(framed.style.left).toBe('');
   });
 
   it('zooms, pans in all directions within bounds, and fits from the focused canvas', () => {
