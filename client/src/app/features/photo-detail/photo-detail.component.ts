@@ -342,7 +342,7 @@ function inDetectedSet(photo: Photo): boolean {
             alt="" aria-hidden="true"
             class="absolute inset-0 w-full h-full object-contain transition-opacity duration-300 pointer-events-none select-none"
             [class.opacity-0]="!previewLoaded() || fullImageLoaded()"
-            [style.transform]="zoom.transform()"
+            [style]="zoom.frame()"
             (load)="onPreviewState($event)" (error)="onPreviewState($event, true)"
           />
           @if (fullImageWanted()) {
@@ -352,7 +352,7 @@ function inDetectedSet(photo: Photo): boolean {
             class="absolute inset-0 w-full h-full object-contain transition-opacity duration-300 pointer-events-none select-none"
             [class.opacity-0]="!fullImageLoaded()"
             (load)="onFullImageLoad($event)" (error)="onFullImageError($event)"
-            [style.transform]="zoom.transform()"
+            [style]="zoom.frame()"
           />
           }
           }
