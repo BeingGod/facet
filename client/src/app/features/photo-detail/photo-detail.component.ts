@@ -77,7 +77,7 @@ import { PhotoStackService } from '../../core/services/photo-stack.service';
 import { PhotoFaceLayerComponent } from './photo-face-layer.component';
 import { PersonFaceMenuComponent } from '../persons/person-face-menu.component';
 import {
-  FaceBoxMode, FACE_BOX_MODE_ICONS, FACE_BOX_MODE_LABELS, nextFaceBoxMode, readFaceBoxMode, writeFaceBoxMode,
+  FaceBoxMode, readPhotoBoxesShown, writePhotoBoxesShown,
 } from './face-box-mode';
 import { captureSession } from '../../shared/utils/auth-session';
 
@@ -187,11 +187,12 @@ function inDetectedSet(photo: Photo): boolean {
           </button>
         }
 
-        <button mat-icon-button class="max-sm:!h-11 max-sm:!w-11 pointer-coarse:!h-11 pointer-coarse:!w-11 max-md:!hidden" (click)="cycleFaceBoxMode()"
-          data-face-box-mode
-          [matTooltip]="faceBoxModeLabel() | translate"
-          [attr.aria-label]="faceBoxModeLabel() | translate">
-          <mat-icon>{{ faceBoxModeIcon() }}</mat-icon>
+        <button mat-icon-button class="max-sm:!h-11 max-sm:!w-11 pointer-coarse:!h-11 pointer-coarse:!w-11 max-md:!hidden" (click)="togglePhotoBoxes()"
+          data-photo-boxes
+          [attr.aria-pressed]="photoBoxesShown()"
+          [matTooltip]="photoBoxesLabel() | translate"
+          [attr.aria-label]="photoBoxesLabel() | translate">
+          <mat-icon>{{ photoBoxesIcon() }}</mat-icon>
         </button>
 
         @if (auth.isEdition()) {
@@ -282,7 +283,7 @@ function inDetectedSet(photo: Photo): boolean {
             <mat-icon>more_vert</mat-icon>
           </button>
           <mat-menu #moreActionsMenu="matMenu">
-            <button mat-menu-item data-photo-face-menu (click)="cycleFaceBoxMode()"><mat-icon>{{ faceBoxModeIcon() }}</mat-icon>{{ faceBoxModeLabel() | translate }}</button>
+            <button mat-menu-item data-photo-face-menu (click)="togglePhotoBoxes()"><mat-icon>{{ photoBoxesIcon() }}</mat-icon>{{ photoBoxesLabel() | translate }}</button>
             @if (auth.isEdition()) {
               <button mat-menu-item (click)="refreshPhoto(p)"><mat-icon>refresh</mat-icon> {{ I18N.photo_refresh.title | translate }}</button>
             }
@@ -385,6 +386,7 @@ function inDetectedSet(photo: Photo): boolean {
             [imageWidth]="p.image_width"
             [imageHeight]="p.image_height"
             [transform]="zoom.transform()"
+            [visible]="photoBoxesShown()"
             [revision]="objectsRevision()" />
           @if (faceOverlay.canRetry() || objectOverlay.canRetry()) {
             <div class="pointer-events-none absolute inset-x-2 top-2 z-10 flex flex-col items-center gap-1">
@@ -936,19 +938,20 @@ export class PhotoDetailComponent extends PhotoDetailBase implements OnInit {
   protected readonly explainerTargetCategory = signal<string | null>(null);
   protected readonly explainerLoadFailed = signal(false);
 
-  // Face boxes: off, on hover, or always shown. Remembered per browser.
-  protected readonly faceBoxMode = signal<FaceBoxMode>(readFaceBoxMode());
-  protected readonly faceBoxModeIcon = computed(() => FACE_BOX_MODE_ICONS[this.faceBoxMode()]);
-  protected readonly faceBoxModeLabel = computed(() => FACE_BOX_MODE_LABELS[this.faceBoxMode()]);
+  // Face and object boxes: hidden until shown, remembered per browser.
+  protected readonly photoBoxesShown = signal(readPhotoBoxesShown());
+  protected readonly faceBoxMode = computed<FaceBoxMode>(() => this.photoBoxesShown() ? 'always' : 'off');
+  protected readonly photoBoxesIcon = computed(() => this.photoBoxesShown() ? 'face' : 'face_retouching_off');
+  protected readonly photoBoxesLabel = computed(() =>
+    this.photoBoxesShown() ? this.I18N.photo_faces.boxes_hide : this.I18N.photo_faces.boxes_show);
   /** The gallery's person filter: those persons' faces stay boxed while browsing them. */
   protected readonly focusPersonIds = computed(() =>
     (this.store.filters().person_id || '').split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0));
 
-  /** Hover, then always, then off, then hover again. */
-  protected cycleFaceBoxMode(): void {
-    const next = nextFaceBoxMode(this.faceBoxMode());
-    this.faceBoxMode.set(next);
-    writeFaceBoxMode(next);
+  protected togglePhotoBoxes(): void {
+    const next = !this.photoBoxesShown();
+    this.photoBoxesShown.set(next);
+    writePhotoBoxesShown(next);
   }
 
   // Download options

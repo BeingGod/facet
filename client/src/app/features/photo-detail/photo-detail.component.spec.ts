@@ -35,7 +35,7 @@ import { privateImageSessionKey, resetPrivateImageSession } from '../../shared/u
 // flaky CI failure. The shared singleton keeps the real Leaflet out of the registry and
 // makes every leaflet-using spec's binding identical regardless of load order.
 import { leafletMock, leafletMockMap } from '../../../testing/leaflet-mock';
-import { FACE_BOX_MODE_KEY } from './face-box-mode';
+import { PHOTO_BOXES_KEY } from './face-box-mode';
 
 vi.doMock('leaflet', () => leafletMock);
 
@@ -321,8 +321,8 @@ describe('PhotoDetailComponent', () => {
   });
 
   it('retries failed face and object overlay reads independently from the photo canvas', async () => {
-    const previousMode = localStorage.getItem(FACE_BOX_MODE_KEY);
-    localStorage.setItem(FACE_BOX_MODE_KEY, 'always');
+    const previousMode = localStorage.getItem(PHOTO_BOXES_KEY);
+    localStorage.setItem(PHOTO_BOXES_KEY, 'on');
     const faceKey = 'photo_detail.retry_face_boxes';
     const objectKey = 'photo_detail.retry_object_boxes';
     const fail = () => throwError(() => new Error('network'));
@@ -357,10 +357,14 @@ describe('PhotoDetailComponent', () => {
       expect(retryButton(faceKey)).toBeDefined();
       expect(retryButton(objectKey)).toBeDefined();
 
-      const modeButton = (view.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-face-box-mode]')!;
+      const modeButton = (view.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-photo-boxes]')!;
       modeButton.click();
       await settle();
       expect(retryButton(faceKey)).toBeUndefined();
+      expect(retryButton(objectKey)).toBeUndefined();
+      modeButton.click();
+      await settle();
+      expect(retryButton(faceKey)).toBeDefined();
       expect(retryButton(objectKey)).toBeDefined();
 
       objects = () => of({ objects: [{ id: 1, label: 'cake', box: [0.1, 0.2, 0.5, 0.6] }] });
@@ -368,14 +372,10 @@ describe('PhotoDetailComponent', () => {
       retryButton(objectKey)?.click();
       await settle();
       expect(mockApi.get).toHaveBeenCalledExactlyOnceWith('/photo/objects', { path: samplePhoto.path });
-      expect(retryButton(faceKey)).toBeUndefined();
+      expect(retryButton(faceKey)).toBeDefined();
       expect(retryButton(objectKey)).toBeUndefined();
       expect(canvas().querySelector('app-photo-object-layer text')?.textContent).toBe('cake');
 
-      modeButton.click();
-      await settle();
-      expect(retryButton(faceKey)).toBeDefined();
-      expect(retryButton(objectKey)).toBeUndefined();
       faces = () => of({ faces: [{ id: 1, face_index: 0, box: [0.2, 0.3, 0.5, 0.8] }] });
       mockApi.get.mockClear();
       retryButton(faceKey)?.click();
@@ -385,12 +385,14 @@ describe('PhotoDetailComponent', () => {
       expect(retryButton(objectKey)).toBeUndefined();
       expect(canvas().querySelector('[data-face]')).not.toBeNull();
     } finally {
-      if (previousMode === null) localStorage.removeItem(FACE_BOX_MODE_KEY);
-      else localStorage.setItem(FACE_BOX_MODE_KEY, previousMode);
+      if (previousMode === null) localStorage.removeItem(PHOTO_BOXES_KEY);
+      else localStorage.setItem(PHOTO_BOXES_KEY, previousMode);
     }
   });
 
   it('refreshes rendered face boxes after every committed manual edit', async () => {
+    localStorage.setItem(PHOTO_BOXES_KEY, 'on');
+    onTestFinished(() => localStorage.removeItem(PHOTO_BOXES_KEY));
     let faces: object[] = [];
     mockApi.get.mockImplementation((url: string) => {
       if (url === '/photo/faces') return of({ faces });
@@ -651,40 +653,46 @@ describe('PhotoDetailComponent', () => {
   });
 
   it('uses distinct icons for face visibility and drawing a manual face box', () => {
-    localStorage.removeItem('facet_face_box_mode');
+    localStorage.removeItem('facet_photo_boxes');
     const view = renderDetail(); view.componentInstance.photo.set(makePhoto({})); view.detectChanges();
     const root = view.nativeElement as HTMLElement;
-    const visibility = root.querySelector('[data-face-box-mode] mat-icon')?.textContent?.trim();
+    const visibility = root.querySelector('[data-photo-boxes] mat-icon')?.textContent?.trim();
     const drawing = root.querySelector('[aria-label="manual_faces.title"] mat-icon')?.textContent?.trim();
     expect(drawing).toBe('highlight_alt'); expect(drawing).not.toBe(visibility);
   });
 
-  it('cycles the face-box button hover, always, off, remembering each and telling the layer', () => {
-    localStorage.removeItem('facet_face_box_mode');
-    localStorage.removeItem('facet_show_face_boxes');
+  it('hides face and object boxes by default and toggles both, remembering the choice', async () => {
+    localStorage.removeItem('facet_photo_boxes');
+    mockApi.get.mockImplementation((url: string) => {
+      if (url === '/photo/faces') return of({ faces: [{ id: 1, face_index: 0, box: [0.2, 0.3, 0.5, 0.8] }] });
+      if (url === '/photo/objects') return of({ objects: [{ id: 1, label: 'cake', box: [0.1, 0.2, 0.5, 0.6] }] });
+      if (url === '/photo') return of(samplePhoto);
+      return of({});
+    });
     const view = renderDetail();
-    view.componentInstance.photo.set(makePhoto({}));
-    view.detectChanges();
+    view.componentInstance.photo.set(makePhoto({ path: samplePhoto.path, image_width: 1000, image_height: 500 }));
+    view.detectChanges(); await view.whenStable(); view.detectChanges();
     const root = view.nativeElement as HTMLElement;
-    const button = () => root.querySelector('button[data-face-box-mode]') as HTMLButtonElement;
+    const button = () => root.querySelector('button[data-photo-boxes]') as HTMLButtonElement;
     const layer = () => view.debugElement.query((d) => d.name === 'app-photo-face-layer').componentInstance as { mode: () => string };
-    const seen: [string | null, string, string | null][] = [];
-    for (let i = 0; i < 4; i++) {
-      seen.push([button().getAttribute('aria-label'), layer().mode(), localStorage.getItem('facet_face_box_mode')]);
+    const objectLabel = () => root.querySelector('app-photo-object-layer text')?.textContent ?? null;
+    const state = () => [button().getAttribute('aria-label'), button().getAttribute('aria-pressed'), layer().mode(), objectLabel(), localStorage.getItem('facet_photo_boxes')];
+    const seen = [state()];
+    for (let i = 0; i < 2; i++) {
       button().click();
       view.detectChanges();
+      seen.push(state());
     }
     expect(seen).toEqual([
-      ['photo_faces.box_mode_hover', 'hover', null],
-      ['photo_faces.box_mode_always', 'always', 'always'],
-      ['photo_faces.box_mode_off', 'off', 'off'],
-      ['photo_faces.box_mode_hover', 'hover', 'hover'],
+      ['photo_faces.boxes_show', 'false', 'off', null, null],
+      ['photo_faces.boxes_hide', 'true', 'always', 'cake', 'on'],
+      ['photo_faces.boxes_show', 'false', 'off', null, 'off'],
     ]);
-    localStorage.removeItem('facet_face_box_mode');
+    localStorage.removeItem('facet_photo_boxes');
   });
 
   it('a Persons avatar opens the face menu on its largest face, even with boxes off; See all photos navigates', async () => {
-    localStorage.setItem('facet_face_box_mode', 'off');
+    localStorage.setItem('facet_photo_boxes', 'off');
     mockAuth.isEdition.set(true);
     mockApi.get.mockImplementation((url: string) => url === '/photo/faces'
       ? of({ faces: [
@@ -711,7 +719,7 @@ describe('PhotoDetailComponent', () => {
     expect(items.some((b) => b.textContent!.includes('photo_faces.not_person'))).toBe(true);
     items.find((b) => b.textContent!.includes('photo_faces.view_photos'))!.click();
     expect(mockRouter.navigate).toHaveBeenCalledWith(['/'], { queryParams: { person_id: '1' } });
-    localStorage.removeItem('facet_face_box_mode');
+    localStorage.removeItem('facet_photo_boxes');
   });
 
   it('opens the critique dialog from the header Analysis button and from Why this score?', async () => {

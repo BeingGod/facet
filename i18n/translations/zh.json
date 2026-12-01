@@ -2468,9 +2468,8 @@
     "use_group_picture": "用作此分组的头像",
     "picture_set": "头像已更新",
     "unassign_error": "无法将此面孔从该人物中移除",
-    "box_mode_off": "人脸框：关闭（点击：悬停时显示）",
-    "box_mode_hover": "人脸框：悬停时显示（点击：始终显示）",
-    "box_mode_always": "人脸框：始终显示（点击：关闭）"
+    "boxes_show": "显示人脸框和物体框",
+    "boxes_hide": "隐藏人脸框和物体框"
   },
   "person_selector": {
     "create_new": "创建新人物",

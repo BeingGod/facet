@@ -2468,9 +2468,8 @@
     "use_group_picture": "Als Bild dieser Gruppe verwenden",
     "picture_set": "Bild aktualisiert",
     "unassign_error": "Dieses Gesicht konnte nicht von der Person entfernt werden",
-    "box_mode_off": "Gesichtsrahmen: aus (Klick: beim Darüberfahren)",
-    "box_mode_hover": "Gesichtsrahmen: beim Darüberfahren (Klick: immer)",
-    "box_mode_always": "Gesichtsrahmen: immer (Klick: aus)"
+    "boxes_show": "Gesichts- und Objektrahmen einblenden",
+    "boxes_hide": "Gesichts- und Objektrahmen ausblenden"
   },
   "person_selector": {
     "create_new": "Neue Person erstellen",

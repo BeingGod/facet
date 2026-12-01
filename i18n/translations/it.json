@@ -2468,9 +2468,8 @@
     "use_group_picture": "Usa come foto di questo gruppo",
     "picture_set": "Foto aggiornata",
     "unassign_error": "Impossibile togliere questo volto dalla persona",
-    "box_mode_off": "Riquadri dei volti: disattivati (clic: al passaggio del mouse)",
-    "box_mode_hover": "Riquadri dei volti: al passaggio del mouse (clic: sempre)",
-    "box_mode_always": "Riquadri dei volti: sempre (clic: disattivati)"
+    "boxes_show": "Mostra i riquadri di volti e oggetti",
+    "boxes_hide": "Nascondi i riquadri di volti e oggetti"
   },
   "person_selector": {
     "create_new": "Crea nuova persona",
