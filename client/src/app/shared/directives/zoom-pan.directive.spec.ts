@@ -85,6 +85,45 @@ describe('ZoomPanDirective', () => {
     zoom.reset(); fixture.detectChanges(); expect(img.style.transform).toBe('');
   });
 
+  it('rebuilds a zoomed image once the view settles or an image finishes fading in', () => {
+    vi.useFakeTimers();
+    try {
+      const zoom = fixture.debugElement.children[0].injector.get(ZoomPanDirective);
+      Object.defineProperty(panel, 'clientWidth', { value: 400 });
+      Object.defineProperty(panel, 'clientHeight', { value: 300 });
+      const hiddenOnReflow: string[] = [];
+      Object.defineProperty(img, 'offsetHeight', { get: () => { hiddenOnReflow.push(img.style.display); return 0; } });
+      const fadeEnd = () => img.dispatchEvent(Object.assign(new Event('transitionend'), { propertyName: 'opacity' }));
+
+      fadeEnd();
+      vi.advanceTimersByTime(1000);
+      expect(hiddenOnReflow).toEqual([]);
+
+      zoom.zoomStep(2); fixture.detectChanges();
+      vi.advanceTimersByTime(200);
+      zoom.zoomStep(1); fixture.detectChanges();
+      vi.advanceTimersByTime(200);
+      expect(hiddenOnReflow).toEqual([]);
+      vi.advanceTimersByTime(100);
+      expect(hiddenOnReflow).toEqual(['none']);
+      expect(img.style.display).toBe('');
+
+      pointer('pointerdown', 0, 0); pointer('pointermove', 30, 0);
+      vi.advanceTimersByTime(1000);
+      fadeEnd();
+      expect(hiddenOnReflow).toEqual(['none']);
+      pointer('pointerup', 30, 0);
+      vi.advanceTimersByTime(300);
+      expect(hiddenOnReflow).toEqual(['none', 'none']);
+
+      fadeEnd();
+      expect(hiddenOnReflow).toEqual(['none', 'none', 'none']);
+      expect(img.style.transform).not.toBe('');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('zooms, pans in all directions within bounds, and fits from the focused canvas', () => {
     Object.defineProperty(panel, 'clientWidth', { value: 400 });
     Object.defineProperty(panel, 'clientHeight', { value: 300 });

@@ -3,6 +3,7 @@ import { DestroyRef, Directive, ElementRef, computed, effect, inject, input, sig
 const MIN_SCALE = 0.5;
 const MAX_SCALE = 5;
 const WHEEL_STEP = 0.15;
+const REPAINT_DELAY_MS = 250;
 
 /**
  * Wheel / pinch zoom and drag-to-pan for an image panel; double-click resets.
@@ -10,6 +11,11 @@ const WHEEL_STEP = 0.15;
  * `transform()` through the `zoomPan` export. A change of the optional
  * `appZoomPan` value resets the view, for a panel whose image is swapped
  * in place.
+ *
+ * Safari keeps painting a CSS-scaled image from the bitmap it rasterized
+ * before the zoom, so a zoomed image stays soft until the page reloads.
+ * Once the view settles, and whenever an image inside finishes fading in,
+ * the zoomed images are rebuilt so they are painted again at the zoomed size.
  */
 @Directive({
   selector: '[appZoomPan]',
@@ -51,21 +57,38 @@ export class ZoomPanDirective {
   /** Last known position of every pointer that is down; a pinch puts two here. */
   private readonly pointers = new Map<number, { x: number; y: number }>();
   private panPointerId: number | null = null;
+  private repaintTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
     // Non-passive, so preventDefault() keeps the page from scrolling or zooming.
     const el = this.host.nativeElement;
     const wheelHandler = (e: WheelEvent) => this.onWheel(e);
     const touchMoveHandler = (e: TouchEvent) => this.onTouchMove(e);
+    const fadeHandler = (e: TransitionEvent) => {
+      if (e.propertyName === 'opacity' && e.target instanceof HTMLImageElement) this.repaintZoomedImages();
+    };
     el.addEventListener('wheel', wheelHandler, { passive: false });
     el.addEventListener('touchmove', touchMoveHandler, { passive: false });
+    el.addEventListener('transitionend', fadeHandler, true);
     inject(DestroyRef).onDestroy(() => {
       el.removeEventListener('wheel', wheelHandler);
       el.removeEventListener('touchmove', touchMoveHandler);
+      el.removeEventListener('transitionend', fadeHandler, true);
+      this.cancelRepaint();
     });
     effect(() => {
       this.resetKey();
       untracked(() => this.reset());
+    });
+    effect(() => {
+      this.scale();
+      this.panX();
+      this.panY();
+      const panning = this.isPanning();
+      untracked(() => {
+        this.cancelRepaint();
+        if (!panning) this.repaintTimer = setTimeout(() => this.repaintZoomedImages(), REPAINT_DELAY_MS);
+      });
     });
   }
 
@@ -88,6 +111,26 @@ export class ZoomPanDirective {
     if (clamped <= 1) { this.panX.set(0); this.panY.set(0); }
     this.scale.set(clamped);
     if (clamped > 1) this.applyPan(this.panX(), this.panY());
+  }
+
+  private cancelRepaint(): void {
+    if (this.repaintTimer !== null) clearTimeout(this.repaintTimer);
+    this.repaintTimer = null;
+  }
+
+  /** Take each zoomed image out of the render tree and put it back in the
+   *  same task: nothing is painted in between, and the browser builds a new
+   *  layer for it at the current zoom. */
+  private repaintZoomedImages(): void {
+    this.cancelRepaint();
+    if (this.scale() <= 1 || this.isPanning() || this.pointers.size) return;
+    for (const img of this.host.nativeElement.querySelectorAll('img')) {
+      if (!img.style.transform) continue;
+      const display = img.style.display;
+      img.style.display = 'none';
+      void img.offsetHeight;
+      img.style.display = display;
+    }
   }
 
   private onWheel(e: WheelEvent): void {
