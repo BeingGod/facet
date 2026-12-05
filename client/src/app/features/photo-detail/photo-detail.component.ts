@@ -333,7 +333,7 @@ function inDetectedSet(photo: Photo): boolean {
             alt="" aria-hidden="true"
             class="absolute inset-0 w-full h-full object-contain transition-opacity duration-300 pointer-events-none select-none"
             [class.opacity-0]="fullImageLoaded()"
-            [style.transform]="zoom.transform()"
+            [style]="zoom.frame()"
             (load)="onThumbnailState($event)" (error)="onThumbnailState($event, true)"
           />
           <img
@@ -342,7 +342,7 @@ function inDetectedSet(photo: Photo): boolean {
             class="absolute inset-0 w-full h-full object-contain transition-opacity duration-300 pointer-events-none select-none"
             [class.opacity-0]="!fullImageLoaded()"
             (load)="onFullImageLoad($event)" (error)="onFullImageError($event)"
-            [style.transform]="zoom.transform()"
+            [style]="zoom.frame()"
           />
           }
           <p id="photo-inspection-help" class="pointer-events-none absolute top-2 left-2 right-2 z-40 m-0 rounded bg-black/75 px-3 py-2 text-center text-xs text-white invisible group-focus-visible/photo:visible">{{ I18N.photo_detail.inspection.help | translate }}</p>
