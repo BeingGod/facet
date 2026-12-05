@@ -99,11 +99,14 @@ describe('ZoomPanDirective', () => {
     expect(framed.style.transform).toBe('');
     expect(framed.style.width).toBe('200%');
     expect(framed.style.height).toBe('200%');
+    expect(framed.style.maxWidth).toBe('none');
+    expect(framed.style.maxHeight).toBe('none');
     expect(framed.style.left).toBe('calc(-50% + 40px)');
     expect(framed.style.top).toBe('calc(-50% - 20px)');
     zoom.reset(); fixture.detectChanges();
     expect(zoom.frame()).toBeNull();
     expect(framed.style.width).toBe('');
+    expect(framed.style.maxWidth).toBe('');
     expect(framed.style.left).toBe('');
   });
 

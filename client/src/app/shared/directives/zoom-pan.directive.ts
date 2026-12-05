@@ -56,6 +56,8 @@ export class ZoomPanDirective {
     return {
       width: `${s * 100}%`,
       height: `${s * 100}%`,
+      'max-width': 'none',
+      'max-height': 'none',
       left: `calc(${(1 - s) * 50}% + ${s * x}px)`,
       top: `calc(${(1 - s) * 50}% + ${s * y}px)`,
     };
